@@ -7,7 +7,7 @@ namespace Nexaflow.Features.Projects.Model;
 public interface IProjectTools
 {
     string AbandonTransaction(string transactionId);
-    Guid AddToDo(string folderName, string title, string? description = null);
+    Guid AddToDo(string folderName, string title, string? description = null, Guid? plan = null);
     string AnchorDelete(string transactionId, string anchorName);
     string AnchorInsertAfter(string transactionId, string anchorName, string content);
     string AnchorReplace(string transactionId, string anchorName, string newContent);

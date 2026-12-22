@@ -370,4 +370,147 @@ public class ProjectDetailEditsAgentTests
             return talk.Id;
         }
     });
+
+    [TestMethod]
+    [AgentCovers("tool:ProjectDetail/recall")]
+    [AgentCovers("tool:ProjectDetail/remember")]
+    [AgentCovers("tool:ProjectDetail/set_rule")]
+    [AgentCovers("action:Projects/Projects_Memory_New")]
+    [AgentCovers("action:Projects/Projects_Memory_Title")]
+    [AgentCovers("action:Projects/Projects_Memory_Topic")]
+    [AgentCovers("action:Projects/Projects_Memory_Group")]
+    [AgentCovers("action:Projects/Projects_Memory_Save")]
+    [CoversNode("projects-ai-act-recall")]
+    [CoversNode("projects-ai-act-remember")]
+    [CoversNode("projects-ai-act-set-rule")]
+    public void WhatIsRemembered_IsTheNoteTheMemoryTabSaves_AndARuleIsSetOnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        var (byHand, byAgent, handConfig, agentConfig) = await TwoPagesAsync(tab: ProjectDetailViewModel.MemoryTab);
+        using var _ = byHand;
+        using var __ = byAgent;
+
+        ByHand(NoteGroup.Decision, "Four colours", "Colour-blind safe.", "Legend");
+        await byAgent.CalledAsync("remember", new JsonObject { ["group"] = "decision", ["title"] = "Four colours", ["text"] = "Colour-blind safe.", ["topic"] = "Legend" });
+        ByHand(NoteGroup.Rule, "Metric units", "Always.", "");
+        await byAgent.AskedFirstAsync("set_rule", new JsonObject { ["kind"] = "rule", ["title"] = "Metric units", ["text"] = "Always." }, () => Notes(agentConfig).Length == 1);
+
+        Assert.AreEqual(2, Notes(handConfig).Length);
+        CollectionAssert.AreEqual(Notes(handConfig), Notes(agentConfig));
+        CollectionAssert.AreEqual(Model(byHand).Memory.Rows.Select(row => row.Title).ToArray(), Model(byAgent).Memory.Rows.Select(row => row.Title).ToArray());
+        StringAssert.Contains(byAgent.Context, "Metric units: Always.");
+        var recalled = await byAgent.CalledAsync("recall", new JsonObject { ["query"] = "colour" });
+        StringAssert.Contains(recalled.AnswerToStep(0), "Colour-blind safe.");
+
+        void ByHand(NoteGroup group, string title, string text, string topic)
+        {
+            byHand.Press("Projects_Memory_New");
+            byHand.Settle();
+            byHand.TypeInto("Projects_Memory_Title", title);
+            byHand.TypeInto("Projects_Memory_Topic", topic);
+            byHand.Named<ComboBox>("Projects_Memory_Group").SelectedItem = group;
+            Model(byHand).Memory.Selected!.TextDocument.Load(text);   // the text surface carries no id of its own
+            byHand.Settle();
+            byHand.Press("Projects_Memory_Save");
+            byHand.Settle();
+        }
+
+        static string[] Notes(ProjectsConfig config) =>
+            [.. new ProjectMemory(new ProjectOperations(config), ProjectFixture.Folder).Read().Notes.Select(note => $"{note.Group}|{note.Topic}|{note.Title}|{note.Text}").Order()];
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:ProjectDetail/read_plan")]
+    [AgentCovers("tool:ProjectDetail/write_plan")]
+    [AgentCovers("action:Projects/Projects_Plans_New")]
+    [AgentCovers("action:Projects/Projects_Plans_Title")]
+    [AgentCovers("action:Projects/Projects_Plans_Save")]
+    [AgentCovers("action:Projects/Projects_Plans_OpenItem")]
+    [CoversNode("projects-ai-act-read-plan")]
+    [CoversNode("projects-ai-act-write-plan")]
+    public void APlanWritten_IsTheDraftThePlansTabSaves_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        const string text = "- [ ] Pick the colours";
+        var (byHand, byAgent, handConfig, agentConfig) = await TwoPagesAsync(tab: ProjectDetailViewModel.PlansTab);
+        using var _ = byHand;
+        using var __ = byAgent;
+
+        byHand.Press("Projects_Plans_New");
+        byHand.Settle();
+        byHand.TypeInto("Projects_Plans_Title", "The legend");
+        Model(byHand).Plans.Selected!.TextDocument.Load(text);   // the text surface carries no id of its own
+        byHand.Settle();
+        byHand.Press("Projects_Plans_Save");
+        await byAgent.AskedFirstAsync("write_plan", new JsonObject { ["title"] = "The legend", ["text"] = text }, () => Plans(agentConfig).Length == 0);
+        Assert.AreEqual(1, Plans(handConfig).Length);
+        CollectionAssert.AreEqual(Plans(handConfig), Plans(agentConfig));
+        StringAssert.Contains((await byAgent.CalledAsync("read_plan", new JsonObject { ["plan"] = "The legend" })).AnswerToStep(0), "Pick the colours");
+
+        // Agreed by the person on both; then an item it became is shown by its row, and by the tool.
+        foreach (var page in new[] { byHand, byAgent })
+        {
+            await Model(page).Plans.AgreePlanCommand.ExecuteAsync(null);
+            page.Settle();
+        }
+        byHand.Press("Projects_Plans_OpenItem");
+        await byAgent.CalledAsync("show_backlog_item", new JsonObject { ["item"] = "Pick the colours" });
+        Assert.AreEqual("Pick the colours", Model(byHand).SelectedItem?.Title);
+        Assert.AreEqual("Pick the colours", Model(byAgent).SelectedItem?.Title);
+
+        static string[] Plans(ProjectsConfig config) =>
+            [.. new ProjectPlans(new ProjectOperations(config), ProjectFixture.Folder).Read().Plans.Select(plan => $"{plan.Title}|{plan.Text}|{plan.Agreed is null}")];
+    });
+
+    [TestMethod]
+    [AgentCovers("tool:ProjectDetail/read_tasks")]
+    [AgentCovers("tool:ProjectDetail/write_task")]
+    [AgentCovers("action:Projects/Projects_Detail_MakeTask")]
+    [AgentCovers("action:Projects/Projects_Tasks_New")]
+    [AgentCovers("action:Projects/Projects_Tasks_Title")]
+    [AgentCovers("action:Projects/Projects_Tasks_MayBacklog")]
+    [AgentCovers("action:Projects/Projects_Tasks_MayPlans")]
+    [AgentCovers("action:Projects/Projects_Tasks_MayFiles")]
+    [AgentCovers("action:Projects/Projects_Tasks_Minutes")]
+    [AgentCovers("action:Projects/Projects_Tasks_Steps")]
+    [AgentCovers("action:Projects/Projects_Tasks_Save")]
+    [CoversNode("projects-ai-act-read-tasks")]
+    [CoversNode("projects-ai-act-write-task")]
+    public void ATaskWritten_IsTheOneTheTasksTabSaves_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        const string item = "Draw the legend";
+        var (byHand, byAgent, handConfig, agentConfig) = await TwoPagesAsync();
+        using var _ = byHand;
+        using var __ = byAgent;
+
+        byHand.Pick("Projects_Detail_Backlog", Item(byHand, item));
+        byHand.Press("Projects_Detail_MakeTask");
+        byHand.Settle();
+        byHand.TypeInto("Projects_Tasks_Title", "Legend");
+        byHand.Toggle("Projects_Tasks_MayBacklog");
+        byHand.Toggle("Projects_Tasks_MayPlans");
+        byHand.Toggle("Projects_Tasks_MayFiles");
+        byHand.Named<NumericUpDown>("Projects_Tasks_Minutes").Value = 10;
+        byHand.Named<NumericUpDown>("Projects_Tasks_Steps").Value = 15;
+        Model(byHand).Tasks.Selected!.TextDocument.Load("Draw it.");   // the text surface carries no id of its own
+        byHand.Settle();
+        byHand.Press("Projects_Tasks_Save");
+        await byAgent.AskedFirstAsync("write_task", new JsonObject
+        {
+            ["title"] = "Legend", ["text"] = "Draw it.", ["item"] = item, ["may"] = "backlog, plans, files", ["minutes"] = "10", ["steps"] = "15",
+        }, () => Tasks(agentConfig).Length == 0);
+
+        Assert.AreEqual(1, Tasks(handConfig).Length);
+        CollectionAssert.AreEqual(Tasks(handConfig), Tasks(agentConfig));
+        StringAssert.Contains((await byAgent.CalledAsync("read_tasks")).AnswerToStep(0), "never run");
+
+        byHand.Press("Projects_Tasks_New");
+        Assert.AreEqual(1, Tasks(handConfig).Length, "one begun is not kept until it is saved");
+
+        static string[] Tasks(ProjectsConfig config)
+        {
+            var ops = new ProjectOperations(config);
+            var backlog = ops.GetProjectInfo(ProjectFixture.Folder).Backlog;
+            return [.. new AgentTasks(ops, ProjectFixture.Folder).Read().Tasks.Select(task =>
+                $"{task.Title}|{task.Text}|{string.Join(",", task.May.Order())}|{task.Minutes}|{task.Steps}|{backlog.FirstOrDefault(one => one.Id == task.Item)?.Title}")];
+        }
+    });
 }

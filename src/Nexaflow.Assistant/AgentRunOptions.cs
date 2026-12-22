@@ -19,6 +19,9 @@ public sealed record AgentRunOptions
     /// for work that is no conversation.</summary>
     public string? Conversation { get; init; }
 
+    /// <summary>The most steps the run may take; null for the usual number.</summary>
+    public int? MaxSteps { get; init; }
+
     /// <summary>Guidance on how the reply is written, added to the system prompt; null for the usual.</summary>
     public string? ReplyStyle { get; init; }
 

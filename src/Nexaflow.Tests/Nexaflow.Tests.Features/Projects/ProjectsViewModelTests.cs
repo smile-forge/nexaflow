@@ -140,12 +140,12 @@ public class ProjectsViewModelTests
             new[] { "read_project", "read_backlog_item", "read_project_history", "read_project_conversations", "open_project_conversation",
                     "show_backlog_item", "add_backlog_item", "edit_backlog_item", "set_backlog_item_status", "progress_backlog_item",
                     "delete_backlog_item", "add_completion_criterion", "edit_completion_criterion", "remove_completion_criterion",
-                    "edit_project_details", "upgrade_project" },
+                    "edit_project_details", "upgrade_project", "recall", "remember", "set_rule", "read_plan", "write_plan", "read_tasks", "write_task" },
             detailTools.Select(t => t.Name).ToArray(),
             "the Project Detail AI act surface changed — update the tree's projects-ai-act leaves to match");
         CollectionAssert.AreEquivalent(
             new[] { "read_project", "read_backlog_item", "read_project_history", "read_project_conversations", "open_project_conversation",
-                    "show_backlog_item" },
+                    "show_backlog_item", "recall", "remember", "read_plan", "read_tasks" },
             detailTools.Where(t => t.Safety == ToolSafety.SafeOperation).Select(t => t.Name).ToArray(),
             "the reads run without asking; every tool that writes the project's files asks first");
 

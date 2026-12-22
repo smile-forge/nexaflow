@@ -13,6 +13,9 @@ public sealed record OverviewChange(string When, string Who, string What, bool I
 /// <summary>A backlog item as the overview shows it.</summary>
 public sealed record OverviewItem(Guid Id, string Title, string StatusLabel, string StatusSwatch, string Note);
 
+/// <summary>A run of a task that waits for the person, as the overview shows it.</summary>
+public sealed record OverviewRun(Guid Task, string Title, string Note);
+
 /// <summary>A conversation as the overview shows it.</summary>
 public sealed record OverviewConversation(LinkedConversation Conversation)
 {
@@ -82,34 +85,59 @@ public sealed partial class ProjectOverviewViewModel : ObservableObject
     }
 
     /// <summary>The page is open on <paramref name="project"/>: from here on, this is the visit. Empty for a project with no id yet.</summary>
-    internal void Visit(Guid project)
+    private bool _isHere;
+
+    /// <summary>The project the page is of. Empty for one with no id yet.</summary>
+    internal void Of(Guid project)
     {
         if (project == _project || project == Guid.Empty) return;
-        _project   = project;
-        _lastVisit = _visits?.LastVisit(project);
-        _visits?.Remember(project, _ops.Now);
+        _project = project;
+        if (_isHere) BeginVisit();
+    }
+
+    /// <summary>The person has the page in front of them: from here on, this is the visit. A page only pinned to a conversation is never
+    /// visited, so what the assistant does through it is still news.</summary>
+    internal void Arrive()
+    {
+        if (_isHere) return;
+        _isHere = true;
+        if (_project != Guid.Empty) BeginVisit();
+    }
+
+    private void BeginVisit()
+    {
+        _lastVisit = _visits?.LastVisit(_project);
+        _visits?.Remember(_project, _ops.Now);
     }
 
     /// <summary>The page closed.</summary>
     internal void Leave()
     {
         if (_ai is not null) _ai.ConversationArtifactSaved -= OnConversationNoted;
-        if (_project != Guid.Empty) _visits?.Remember(_project, _ops.Now);
+        if (_isHere && _project != Guid.Empty) _visits?.Remember(_project, _ops.Now);
     }
 
     /// <summary>Shows the project as it now stands.</summary>
-    internal void Show(IReadOnlyList<ProjectActivityEntry> history, IEnumerable<BacklogItemViewModel> backlog)
+    internal void Show(IReadOnlyList<ProjectActivityEntry> history, IEnumerable<BacklogItemViewModel> backlog, IReadOnlyList<AgentTaskRun> runs)
     {
+        ForYou = Kept(ForYou, runs.Where(run => run.NeedsPerson).Select(run => new OverviewRun(run.Task, run.Title, $"{ProjectWords.State(run.State)}  ·  {ProjectTimes.Shown(run.Started)}")));
         var fresh = history.Count(IsNew);
-        Changes = [.. history.Reverse().Take(ChangesShown).Select(entry =>
-            new OverviewChange(ProjectTimes.Shown(entry.At), ProjectWords.Actor(entry.By), ProjectWords.Change(entry, _page.Config), IsNew(entry)))];
+        Changes = Kept(Changes, history.Reverse().Take(ChangesShown).Select(entry =>
+            new OverviewChange(ProjectTimes.Shown(entry.At), ProjectWords.Actor(entry.By), ProjectWords.Change(entry, _page.Config), IsNew(entry))));
         SinceText = _lastVisit is not { } last ? Str.Get("Projects.Overview.FirstVisit")
                   : fresh == 0                 ? Str.Format("Projects.Overview.NothingNewFormat", ProjectTimes.Shown(last))
                   :                              Str.Format("Projects.Overview.NewFormat", fresh, ProjectTimes.Shown(last));
 
         var open = backlog.Where(row => !_ops.IsClosed(row.StatusKey)).ToList();
-        UnderWay = [.. open.Where(row => _ops.IsUnderWay(row.StatusKey)).Select(Item)];
-        Waiting  = [.. open.Where(row => row.IsWaiting).Select(Item)];
+        UnderWay = Kept(UnderWay, open.Where(row => _ops.IsUnderWay(row.StatusKey)).Select(Item));
+        Waiting  = Kept(Waiting, open.Where(row => row.IsWaiting).Select(Item));
+    }
+
+    /// <summary>The rows shown where <paramref name="now"/> says the same: rows drawn again for nothing lose a press that lands meanwhile.</summary>
+    private static IReadOnlyList<T> Kept<T>(IReadOnlyList<T> shown, IEnumerable<T> now)
+    {
+        var rows = now.ToList();
+        return shown.SequenceEqual(rows) ? shown : rows;
     }
 
     private bool IsNew(ProjectActivityEntry entry) => entry.By == ProjectActor.Agent && entry.At > _lastVisit;
@@ -125,7 +153,9 @@ public sealed partial class ProjectOverviewViewModel : ObservableObject
     {
         var load = ++_loadsOfConversations;
         var read = await ReadConversationsAsync();
-        if (load == _loadsOfConversations) Conversations = [.. read.Select(conversation => new OverviewConversation(conversation))];
+        if (load != _loadsOfConversations) return;
+        Conversations = [.. read.Select(conversation => new OverviewConversation(conversation))];
+        Suggestions   = _page.OpenSuggestions(read);
     }
 
     /// <summary>A conversation has just been summarised, which may be one of these.</summary>
@@ -136,4 +166,33 @@ public sealed partial class ProjectOverviewViewModel : ObservableObject
 
     [RelayCommand]
     private void OpenConversation(OverviewConversation conversation) => _page.OpenConversation(conversation.Conversation.Id);
+
+    /// <summary>What was decided in the project's conversations and is neither in its memory nor dismissed.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSuggestions))]
+    private IReadOnlyList<SuggestedDecision> _suggestions = [];
+
+    public bool HasSuggestions => Suggestions.Count > 0;
+
+    [RelayCommand]
+    private void KeepSuggestion(SuggestedDecision suggestion)
+    {
+        if (_page.AnswerSuggestion(suggestion, keep: true)) Suggestions = [.. Suggestions.Where(one => one != suggestion)];
+    }
+
+    [RelayCommand]
+    private void DismissSuggestion(SuggestedDecision suggestion)
+    {
+        if (_page.AnswerSuggestion(suggestion, keep: false)) Suggestions = [.. Suggestions.Where(one => one != suggestion)];
+    }
+
+    /// <summary>The runs of the project's tasks that wait to be answered or looked over, newest first.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasForYou))]
+    private IReadOnlyList<OverviewRun> _forYou = [];
+
+    public bool HasForYou => ForYou.Count > 0;
+
+    [RelayCommand]
+    private void OpenTask(OverviewRun run) => _page.ShowTask(run.Task);
 }

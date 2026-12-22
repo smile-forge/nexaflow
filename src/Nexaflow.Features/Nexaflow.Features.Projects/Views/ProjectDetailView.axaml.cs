@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Nexaflow.Features.Projects.ViewModels;
 using Nexaflow.IO.Documents;
@@ -19,5 +20,12 @@ public partial class ProjectDetailView : UserControl
         NexaTextSurface.AddCopyingHandler(this, (_, e) => e.Placed = ContentClipboard.PlaceAsync(ClipboardRouter.ClipboardFor(this), e.Copy));
         NexaTextSurface.AddPastingHandler(this, (_, e) => e.Pasted = ContentClipboard.ReadAsync(ClipboardRouter.ClipboardFor(this)));
         DataContext = viewModel;
+    }
+
+    /// <summary>On screen: the person is at the project, as they are not at one a conversation only has pinned.</summary>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        (DataContext as ProjectDetailViewModel)?.Arrive();
     }
 }

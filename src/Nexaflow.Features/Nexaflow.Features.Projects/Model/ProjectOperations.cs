@@ -142,7 +142,7 @@ public class ProjectOperations : IProjectTools
     /// read first, which fails for one that cannot be read, so nothing is written to a damaged project. One still in the single
     /// file of an earlier version is refused: it is upgraded when the person says so, never by a change.
     /// </summary>
-    private string WritableProject(string folderName)
+    internal string WritableProject(string folderName)
     {
         var projectDir = ProjectDirectory(folderName);
         if (ProjectStore.Exists(projectDir))
@@ -188,7 +188,7 @@ public class ProjectOperations : IProjectTools
     private ProjectActivityEntry ChangeOf(BacklogItem item, ProjectChangeKind kind, string? from = null, string? to = null)
         => new(Now, Actor, kind, item.Id, item.Title, from, to);
 
-    private static void Record(string projectDir, ProjectActivityEntry entry) => ProjectHistory.Append(ProjectStore.HistoryPath(projectDir), entry);
+    internal static void Record(string projectDir, ProjectActivityEntry entry) => ProjectHistory.Append(ProjectStore.HistoryPath(projectDir), entry);
 
     /// <summary>Moves a project from the single file of an earlier version into its <c>.nf</c> folder, which keeps that file. Nothing
     /// to do for a project already there.</summary>
@@ -453,9 +453,9 @@ public class ProjectOperations : IProjectTools
         return sb.ToString();
     }
 
-    public Guid AddToDo(string folderName, string title, string? description = null)
+    public Guid AddToDo(string folderName, string title, string? description = null, Guid? plan = null)
     {
-        var item = new BacklogItem { Title = title, Description = description ?? string.Empty, StatusKey = FirstStatusKey() };
+        var item = new BacklogItem { Title = title, Description = description ?? string.Empty, StatusKey = FirstStatusKey(), Plan = plan };
         AddItem(WritableProject(folderName), item);
         return item.Id;
     }

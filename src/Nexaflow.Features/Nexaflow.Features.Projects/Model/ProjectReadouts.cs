@@ -130,6 +130,122 @@ public static class ProjectReadouts
             + (one.Summary.Length > 0 ? one.Summary : "_Not summarised yet._")
             + string.Concat(one.Decisions.Select(decision => $"\n- Decided: {decision}"))));
 
+    public static string StateWord(PlanState state) => state switch
+    {
+        PlanState.Draft    => "draft, not agreed yet",
+        PlanState.Agreed   => "agreed, not started",
+        PlanState.UnderWay => "in progress",
+        _                  => "done",
+    };
+
+    /// <summary>The project's plans by title, each with where it stands.</summary>
+    public static string Plans(IReadOnlyList<(string Title, PlanState State)> plans) => plans.Count == 0
+        ? "The project has no plans."
+        : $"Plans ({plans.Count}, read_plan reads one): " + string.Join("; ", plans.Select(plan => $"'{plan.Title}' [{StateWord(plan.State)}]")) + ".";
+
+    /// <summary>What <c>read_plan</c> answers: where the plan stands, its text, and the items it became.</summary>
+    public static string Plan(ProjectPlan plan, PlanState state, IReadOnlyList<(string Title, string Status)> items) =>
+        $"### {plan.Title}\n**ID:** {plan.Id}\n**State:** {StateWord(state)}\n\n{plan.Text}"
+      + (items.Count == 0 ? string.Empty : "\n\n**In the backlog:**\n" + string.Join("\n", items.Select(item => $"- [{item.Status}] {item.Title}")));
+
+    /// <summary>What <c>read_tasks</c> answers when none is named: each task, and how its last run went.</summary>
+    public static string Tasks(IReadOnlyList<(AgentTask Task, AgentTaskRun? Last)> tasks) => tasks.Count == 0
+        ? "The project has no tasks."
+        : string.Join("\n", tasks.Select(one => $"- '{one.Task.Title}' ({one.Task.Id}): {RunLine(one.Last)}"));
+
+    /// <summary>What <c>read_tasks</c> answers for one: what it says, what it may do, and its last run's report.</summary>
+    public static string Task(AgentTask task, AgentTaskRun? last) =>
+        $"### {task.Title}\n**ID:** {task.Id}\n**May without asking:** {(task.May.Count == 0 ? "nothing" : string.Join(", ", task.May.Order().Select(may => may.ToString().ToLowerInvariant())))}"
+      + $"\n**Limits:** {task.Minutes} minutes, {task.Steps} steps\n**Last run:** {RunLine(last)}\n\n{task.Text}"
+      + (last is null || last.Report.Length == 0 ? string.Empty : $"\n\n**Its report:**\n{last.Report}")
+      + (last is null || last.Files.Count == 0 ? string.Empty : $"\n\n**Files changed while it ran:**\n{string.Join("\n", last.Files.Select(file => $"- {file}"))}");
+
+    private static string RunLine(AgentTaskRun? run) => run is null ? "never run"
+        : $"{run.State switch
+        {
+            TaskRunState.LimitReached => "stopped at its limit",
+            TaskRunState.Waiting      => "waiting for the user's answer",
+            _                         => run.State.ToString().ToLowerInvariant(),
+        }}, started {ProjectTimes.Shown(run.Started)}{(run.IsLive ? string.Empty : run.Reviewed ? ", looked over by the user" : ", not looked over yet")}";
+
+    /// <summary>How many notes are read out whole in one answer; the rest are named.</summary>
+    private const int NotesRead = 12;
+
+    public static string GroupWord(NoteGroup group) => group.ToString().ToLowerInvariant();
+
+    /// <summary>What the assistant is always told on a project's page: the rules and preferences in full, since it must keep to them
+    /// without looking, and how much else there is to recall.</summary>
+    public static string Steering(IReadOnlyList<ProjectNote> notes)
+    {
+        var held  = notes.Where(note => note.ReplacedBy is null).ToList();
+        var parts = new List<string>();
+        if (Listed(NoteGroup.Rule) is { Length: > 0 } rules) parts.Add("Rules the user has set for this project; keep to them:\n" + rules);
+        if (Listed(NoteGroup.Preference) is { Length: > 0 } likes) parts.Add("How the user likes to work, in every project:\n" + likes);
+        var rest = held.Where(note => !note.Steers).CountBy(note => note.Group).OrderBy(group => group.Key).Select(group => $"{group.Value} {GroupWord(group.Key)}").ToList();
+        parts.Add(rest.Count == 0 ? "The project's memory holds nothing else yet; use remember for what later conversations should know."
+                                  : $"The project's memory also holds: {string.Join(", ", rest)}. Use recall to read it, and remember to add to it.");
+        return string.Join("\n\n", parts);
+
+        string Listed(NoteGroup group) => string.Join("\n", held.Where(note => note.Group == group).Select(note => $"- {note.Title}: {note.Text.Trim()}"));
+    }
+
+    /// <summary>What <c>recall</c> answers when nothing is asked for: every note by its title, in its group and topic.</summary>
+    public static string MemoryOutline(IReadOnlyList<ProjectNote> notes, NoteGroup? only)
+    {
+        var held = notes.Where(note => note.ReplacedBy is null && (only is null || note.Group == only)).ToList();
+        if (held.Count == 0) return only is null ? "The project's memory is empty." : $"The project's memory has no {GroupWord(only.Value)} notes.";
+        return string.Join("\n\n", held.GroupBy(note => note.Group).OrderBy(group => group.Key).Select(group =>
+            $"## {group.Key} ({group.Count()})\n" + string.Join("\n", group.OrderBy(note => note.Topic).ThenBy(note => note.Title)
+                .Select(note => "- " + (note.Topic.Length == 0 ? string.Empty : $"{note.Topic} / ") + note.Title))))
+            + (only is null ? "\n\nWhat has been done is in read_project_history." : string.Empty);
+    }
+
+    /// <summary>What <c>recall</c> answers for <paramref name="query"/>: the notes that hold every word of it, or where none does, those that
+    /// hold the most of them.</summary>
+    public static string Recalled(ProjectGraph graph, IReadOnlyList<ProjectNote> notes, string query, NoteGroup? only)
+    {
+        var words = query.Split([' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var found = notes.Where(note => note.ReplacedBy is null && (only is null || note.Group == only))
+            .Select(note => (Note: note, Hits: words.Count(word => $"{note.Title}\n{note.Topic}\n{note.Text}".Contains(word, StringComparison.OrdinalIgnoreCase))))
+            .Where(one => one.Hits > 0).OrderByDescending(one => one.Hits).ToList();
+        if (found.Any(one => one.Hits == words.Length)) found = [.. found.Where(one => one.Hits == words.Length)];
+        return found.Count == 0 ? $"Nothing in the project's memory mentions '{query}'. Call recall with no arguments for an outline."
+                                : NotesReadOut(graph, notes, [.. found.Select(one => one.Note)]);
+    }
+
+    /// <summary>What <c>recall</c> answers for something: the notes linked to it, and what else is.</summary>
+    public static string Around(ProjectGraph graph, string id, IReadOnlyList<ProjectNote> notes, NoteGroup? only)
+    {
+        var near    = graph.Around(id, 1).Where(found => found.Node.Type is not (ProjectGraph.GroupType or ProjectGraph.TopicType)).Select(found => found.Node).ToList();
+        var ids     = near.Select(node => node.Id).Append(id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var linked  = notes.Where(note => ids.Contains(ProjectGraph.IdOf(note)) && (only is null || note.Group == only)).ToList();
+        var others  = near.Where(node => node.Type != ProjectGraph.NoteType).Select(node => $"- {node.Type} '{node.Label}' ({node.Id})").ToList();
+        if (linked.Count == 0 && others.Count == 0) return $"Nothing is linked to '{graph.Find(id)?.Label ?? id}'.";
+        return string.Join("\n\n", new[]
+        {
+            linked.Count == 0 ? null : NotesReadOut(graph, notes, linked),
+            others.Count == 0 ? null : "Also linked:\n" + string.Join("\n", others),
+        }.OfType<string>());
+    }
+
+    private static string NotesReadOut(ProjectGraph graph, IReadOnlyList<ProjectNote> all, IReadOnlyList<ProjectNote> found)
+    {
+        var whole = string.Join("\n\n", found.Take(NotesRead).Select(note =>
+        {
+            var about    = note.About.Select(graph.Find).Where(node => node is not null).Select(node => $"{node!.Type} '{node.Label}'").ToList();
+            var replaced = all.Where(old => old.ReplacedBy == note.Id).Select(old => $"'{old.Title}'").ToList();
+            return $"### [{GroupWord(note.Group)}] {note.Title}\n**ID:** {note.Id}"
+                 + (note.Topic.Length == 0 ? string.Empty : $"\n**Topic:** {note.Topic}")
+                 + $"\n**Written:** {ProjectTimes.Shown(note.Changed)} by the {(note.By == ProjectActor.Agent ? "agent" : "user")}"
+                 + (about.Count == 0 ? string.Empty : $"\n**About:** {string.Join(", ", about)}")
+                 + (replaced.Count == 0 ? string.Empty : $"\n**Replaces:** {string.Join(", ", replaced)}")
+                 + (note.ReplacedBy is null ? string.Empty : "\n**No longer holds:** it has been replaced.")
+                 + $"\n\n{note.Text}";
+        }));
+        return found.Count <= NotesRead ? whole
+            : whole + $"\n\nAnd {found.Count - NotesRead} more: {string.Join("; ", found.Skip(NotesRead).Select(note => note.Title))}. Narrow the query to read them.";
+    }
+
     private static string Change(ProjectActivityEntry entry, ProjectsConfig config) => entry.Kind switch
     {
         ProjectChangeKind.ProjectUpgraded => "upgraded the project to the current format",
@@ -141,6 +257,19 @@ public static class ProjectReadouts
         ProjectChangeKind.ItemMoved       => $"changed where '{entry.Title}' stands in the backlog",
         ProjectChangeKind.ItemAssigned    => $"assigned '{entry.Title}' to {AssigneeWord(ProjectStore.AssigneeNamed(entry.To))}",
         ProjectChangeKind.ItemWaitingOn   => entry.To is null ? $"'{entry.Title}' no longer waits on anything" : $"'{entry.Title}' waits on {entry.To}",
+        ProjectChangeKind.NoteAdded       => $"noted '{entry.Title}'",
+        ProjectChangeKind.NoteEdited      => $"edited the note '{entry.Title}'",
+        ProjectChangeKind.NoteReplaced    => $"replaced the note '{entry.From}' with '{entry.Title}'",
+        ProjectChangeKind.NoteDeleted     => $"deleted the note '{entry.Title}'",
+        ProjectChangeKind.PlanAdded       => $"wrote the plan '{entry.Title}'",
+        ProjectChangeKind.PlanEdited      => $"edited the plan '{entry.Title}'",
+        ProjectChangeKind.PlanAgreed      => $"agreed the plan '{entry.Title}'",
+        ProjectChangeKind.PlanDeleted     => $"deleted the plan '{entry.Title}'",
+        ProjectChangeKind.TaskAdded       => $"wrote the task '{entry.Title}'",
+        ProjectChangeKind.TaskEdited      => $"edited the task '{entry.Title}'",
+        ProjectChangeKind.TaskDeleted     => $"deleted the task '{entry.Title}'",
+        ProjectChangeKind.TaskStarted     => $"started the task '{entry.Title}'",
+        ProjectChangeKind.TaskEnded       => $"ended the task '{entry.Title}' ({entry.To})",
         _                                 => $"deleted '{entry.Title}'",
     };
 
