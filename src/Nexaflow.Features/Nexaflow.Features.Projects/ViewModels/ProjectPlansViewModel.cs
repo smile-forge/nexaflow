@@ -108,16 +108,24 @@ public sealed partial class ProjectPlansViewModel : ObservableObject
 
     private bool CanSavePlan() => !_page.IsReadOnly && Selected is { HasUnsavedChanges: true } row && !string.IsNullOrWhiteSpace(row.Title);
 
-    /// <summary>Agrees the selected draft, once the person has seen how many items it adds to the backlog.</summary>
+    /// <summary>Agrees the selected draft, once the person has seen how many items it adds to the backlog. The plan is read again before
+    /// they are asked, and they are asked again when it is changed elsewhere meanwhile: only what they were shown is agreed.</summary>
     [RelayCommand(CanExecute = nameof(CanAgreePlan))]
     private async Task AgreePlan()
     {
         if (Selected is not { } row || _shell is null) return;
-        var steps = ProjectPlan.StepsIn(row.Saved.Text).Count;
-        if (!await _shell.ConfirmAsync(Str.Get("Projects.Plans.AgreeTitle"),
-                                       steps == 0 ? Str.Get("Projects.Plans.AgreeNoSteps") : Str.Format("Projects.Plans.AgreeFormat", steps),
-                                       Str.Get("Projects.Plans.Agree"), Str.Get("Projects.Detail.Cancel"))) return;
-        _page.TrySave(() => Plans.Agree(row.Id));
+        var agreed = false;
+        while (!agreed)
+        {
+            Refresh();
+            if (!ReferenceEquals(Selected, row) || !CanAgreePlan()) return;
+            var shown = row.Saved.Text;
+            var steps = ProjectPlan.StepsIn(shown).Count;
+            if (!await _shell.ConfirmAsync(Str.Get("Projects.Plans.AgreeTitle"),
+                                           steps == 0 ? Str.Get("Projects.Plans.AgreeNoSteps") : Str.Format("Projects.Plans.AgreeFormat", steps),
+                                           Str.Get("Projects.Plans.Agree"), Str.Get("Projects.Detail.Cancel"))) return;
+            if (!_page.TrySave(() => agreed = Plans.Agree(row.Id, shown).Agreed is not null)) return;
+        }
         _page.ReadAgain();
     }
 

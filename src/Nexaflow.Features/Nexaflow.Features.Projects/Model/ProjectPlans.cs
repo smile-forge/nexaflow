@@ -65,13 +65,15 @@ public sealed class ProjectPlans(ProjectOperations ops, string folderName)
     /// Agrees a draft: each of its steps becomes an item at the end of the backlog, in order. The plan is marked last and a step
     /// already in the backlog is not added again, so one cut short is finished by agreeing it again.
     /// </summary>
+    /// <param name="shown">The text the person was shown and said yes to. When the plan no longer says that, it is left a draft: nobody
+    /// agreed to what it says now.</param>
     /// <exception cref="ArgumentException">There is no such plan.</exception>
     /// <exception cref="ProjectFileException">A file cannot be read or written.</exception>
-    public ProjectPlan Agree(Guid id)
+    public ProjectPlan Agree(Guid id, string shown)
     {
         var project = ops.WritableProject(folderName);
         var plan    = Find(id) ?? throw new ArgumentException($"Plan {id} not found.");
-        if (plan.Agreed is not null) return plan;
+        if (plan.Agreed is not null || plan.Text != shown) return plan;
 
         var there = ops.GetProjectInfo(folderName).Backlog.Where(item => item.Plan == id).Select(item => item.Title).ToHashSet(StringComparer.Ordinal);
         foreach (var step in ProjectPlan.StepsIn(plan.Text))

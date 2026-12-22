@@ -5,6 +5,7 @@ using Nexaflow.Features.Common.ClientTools;
 using Nexaflow.Features.Projects;
 using Nexaflow.Features.Projects.Model;
 using Nexaflow.Features.Projects.ViewModels;
+using Nexaflow.Localization;
 using Nexaflow.Tests.Fixtures;
 using NSubstitute;
 
@@ -52,8 +53,10 @@ public class ProjectPlanTests
         var plan = _plans.Save(new ProjectPlan { Title = "Reader", Text = "- [ ] One\n  how\n- [ ] Two" });
         Assert.AreEqual(PlanState.Draft, _plans.StateOf(plan, Backlog));
 
-        plan = _plans.Agree(plan.Id);
-        _plans.Agree(plan.Id);
+        Assert.IsNull(_plans.Agree(plan.Id, "- [ ] What it said before").Agreed, "nobody agreed to what it says now");
+        Assert.AreEqual(1, Backlog.Count);
+        plan = _plans.Agree(plan.Id, plan.Text);
+        _plans.Agree(plan.Id, plan.Text);
 
         CollectionAssert.AreEqual(new[] { "Already here", "One", "Two" }, Backlog.Select(item => item.Title).ToArray());
         Assert.AreEqual(("how", plan.Id), (Backlog[1].Description, Backlog[1].Plan));
@@ -75,7 +78,7 @@ public class ProjectPlanTests
         var plan = _plans.Save(new ProjectPlan { Title = "Reader", Text = "- [ ] One\n- [ ] Two" });
         _ops.AddToDo("alpha", "One", plan: plan.Id);
 
-        _plans.Agree(plan.Id);
+        _plans.Agree(plan.Id, plan.Text);
 
         CollectionAssert.AreEqual(new[] { "One", "Two" }, Backlog.Select(item => item.Title).ToArray());
     }
@@ -111,6 +114,31 @@ public class ProjectPlanTests
     }
 
     [TestMethod]
+    [CoversNode("projects-plans-editor")]
+    public async Task APlanChangedElsewhere_IsAgreedOnlyAsThePersonWasLastShownIt()
+    {
+        var plan  = _plans.Save(new ProjectPlan { Title = "Reader", Text = "- [ ] One" });
+        var shell = Substitute.For<IShellServices>();
+        var page  = new ProjectDetailViewModel(_ops, _config, "alpha", shell);
+        page.Plans.Selected = page.Plans.Rows.Single();
+        Rewrite("- [ ] One\n- [ ] Two");   // before the page has heard of it
+
+        var asked = new List<string>();
+        shell.ConfirmAsync("", "", null, null).ReturnsForAnyArgs(call =>
+        {
+            asked.Add(call.ArgAt<string>(1));
+            if (asked.Count == 1) Rewrite("- [ ] One\n- [ ] Two\n- [ ] Three");   // while the question is up
+            return true;
+        });
+        await page.Plans.AgreePlanCommand.ExecuteAsync(null);
+
+        CollectionAssert.AreEqual(new[] { Str.Format("Projects.Plans.AgreeFormat", 2), Str.Format("Projects.Plans.AgreeFormat", 3) }, asked);
+        CollectionAssert.AreEqual(new[] { "One", "Two", "Three" }, page.Backlog.Select(item => item.Title).ToArray());
+
+        void Rewrite(string text) => _plans.Save(new ProjectPlan { Id = plan.Id, Title = plan.Title, Text = text });
+    }
+
+    [TestMethod]
     [CoversNode("projects-ai-act-write-plan")]
     public async Task TheAssistant_WritesADraftAndRewritesIt_ButNotOneAgreedOrBeingEdited()
     {
@@ -127,7 +155,7 @@ public class ProjectPlanTests
         page.Plans.Rows.Single().TextDocument.Load("typed");
         Assert.IsTrue((await Call(page, "write_plan", new() { ["title"] = "Reader", ["text"] = "x", ["plan"] = "Reader" })).IsError);
 
-        _plans.Agree(plan.Id);
+        _plans.Agree(plan.Id, plan.Text);
         page = new ProjectDetailViewModel(_ops, _config, "alpha");
         StringAssert.Contains((await Call(page, "write_plan", new() { ["title"] = "Reader", ["text"] = "x", ["plan"] = "Reader" })).ModelText, "has been agreed");
         StringAssert.Contains((await Call(page, "read_plan", new() { ["plan"] = "reader" })).ModelText, "[Not Started] Two");

@@ -204,7 +204,8 @@ public class ProjectsSettingsJourneyTests : OptionsOverlayJourney
             File.WriteAllText(file, File.ReadAllText(file).TrimEnd() + $"\n- [ ] {step}\n");
             return WaitForFs(() => WaitForId("Projects_Plans_Agree", 1) is { IsEnabled: true }, 10);
         });
-        CheckDoes("Agree asks first", "Projects_Plans_Agree", () => WaitForId("Chrome_ConfirmOk", 5) is not null);
+        CheckDoes("Agree says how many items it adds, by the plan as it now is", "Projects_Plans_Agree",
+                  () => WaitForName("Its steps are added to the end of the backlog. Items added: 1.", 5) is not null);
         CheckDoes("and puts the step in the backlog", "Chrome_ConfirmOk", () => WaitForId("Projects_Plans_OpenItem", 10) is not null);
         CheckDoes("where the plan leads", "Projects_Plans_OpenItem", () => WaitForId("Projects_Detail_SaveItem", 5) is not null && WaitForName(step, 3) is not null);
 

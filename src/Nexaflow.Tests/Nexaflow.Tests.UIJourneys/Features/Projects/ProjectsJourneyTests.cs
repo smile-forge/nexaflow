@@ -121,7 +121,7 @@ public class ProjectsJourneyTests : UiJourneyTestBase
         CheckPresent("Overview tab", "Projects_Tab_Overview");
         CheckPresent("The project's conversation", "Projects_Overview_OpenConversation", 10);
         CheckDoes("Keep takes the first decision suggested off the list", "Projects_Overview_KeepSuggestion",
-                  () => WaitForFs(() => WaitForName("Journey: start with the reader", 1) is null, 5));
+                  () => WaitForFs(() => MainWindow.FindAllDescendants(cf => cf.ByAutomationId("Projects_Overview_KeepSuggestion")).Length == 1, 5));
         CheckDoes("Dismiss takes the other, and none is left", "Projects_Overview_DismissSuggestion",
                   () => WaitForGone("Projects_Overview_DismissSuggestion"));
         CheckDoes("An item under way opens in the backlog", "Projects_Overview_OpenItem",
