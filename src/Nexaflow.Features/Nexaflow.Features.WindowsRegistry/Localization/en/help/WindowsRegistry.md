@@ -7,7 +7,7 @@ The Registry page browses the Windows registry and edits keys and values in it.
 ## Browsing keys and values
 
 - The Hive box picks the root the tree shows: HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE or HKEY_CLASSES_ROOT. Those three are the only hives this page opens. [Show me](locate:Registry_RootSelector)
-- Selecting a key in the tree lists its values and updates the breadcrumbs; a breadcrumb takes you back up. [Show me](locate:Registry_KeyTree, Registry_ValueList)
+- Selecting a key in the tree lists its values and updates the breadcrumbs; a breadcrumb takes you back up, and the ▾ after it lists the keys beside that one to go to. Right-click a breadcrumb to copy its path. [Show me](locate:Registry_KeyTree, Registry_ValueList)
 - Subkeys are read as you expand them, so opening a large hive does not read all of it up front. A key Windows will not let the app read shows an empty value list rather than an error.
 - Pinning the tab to the ribbon re-roots the tree at the key you are on, and the ribbon button reopens at that key.
 - (Default) is always listed; a key that has not set it shows `(value not set)`.

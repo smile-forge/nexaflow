@@ -11,10 +11,10 @@ namespace Nexaflow.Assistant.Generation;
 /// Past <see cref="GenerationHistoryConfig.Pictures"/> the oldest unpinned entries go; while <see cref="GenerationHistoryConfig.Keep"/>
 /// is off nothing is recorded. Safe to use from any thread.
 /// </summary>
-/// <param name="folder">The workspace's history folder.</param>
+/// <param name="folder">The workspace's history folder, asked at each use so a rename is followed.</param>
 /// <param name="settings">Whether a history is kept, and how much of it.</param>
 /// <param name="thumbnails">Shrinks a picture to its thumbnail.</param>
-public sealed class GenerationHistory(string folder, GenerationHistoryConfig settings, IPictureFitting thumbnails) : IGenerationHistory
+public sealed class GenerationHistory(Func<string> folder, GenerationHistoryConfig settings, IPictureFitting thumbnails) : IGenerationHistory
 {
     /// <summary>The longest side of a thumbnail, in pixels.</summary>
     internal const int ThumbnailSide = 256;
@@ -26,9 +26,12 @@ public sealed class GenerationHistory(string folder, GenerationHistoryConfig set
     /// <summary>Oldest first; null until first read.</summary>
     private List<GenerationEntry>? _entries;
 
-    private string Index => Path.Combine(folder, "index.jsonl");
+    /// <summary>The index <see cref="_entries"/> were read from: read again once the folder is another, where their thumbnails now are.</summary>
+    private string? _readFrom;
 
-    private string Thumbs => Path.Combine(folder, "thumbs");
+    private string Index => Path.Combine(folder(), "index.jsonl");
+
+    private string Thumbs => Path.Combine(folder(), "thumbs");
 
     public bool IsRecording => settings.Keep;
 
@@ -144,10 +147,12 @@ public sealed class GenerationHistory(string folder, GenerationHistoryConfig set
 
     private List<GenerationEntry> Entries()
     {
-        if (_entries is not null) return _entries;
-        _entries = [];
-        if (!File.Exists(Index)) return _entries;
-        foreach (var line in File.ReadLines(Index))
+        var index = Index;
+        if (_entries is not null && _readFrom == index) return _entries;
+        _readFrom = index;
+        _entries  = [];
+        if (!File.Exists(index)) return _entries;
+        foreach (var line in File.ReadLines(index))
             if (Read(line) is { } entry) _entries.Add(entry);
         return _entries;
     }
@@ -176,14 +181,14 @@ public sealed class GenerationHistory(string folder, GenerationHistoryConfig set
 
     private void AppendLine(GenerationEntry entry)
     {
-        Directory.CreateDirectory(folder);
+        Directory.CreateDirectory(folder());
         File.AppendAllText(Index, Written(entry) + "\n");
     }
 
     /// <summary>The index written afresh, whole, so a reader never sees half of it.</summary>
     private void Rewrite(List<GenerationEntry> entries)
     {
-        Directory.CreateDirectory(folder);
+        Directory.CreateDirectory(folder());
         var fresh = Index + ".new";
         File.WriteAllLines(fresh, entries.Select(Written));
         File.Move(fresh, Index, overwrite: true);

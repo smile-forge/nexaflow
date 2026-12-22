@@ -17,6 +17,11 @@ public static class RegistryKeyReader
     public static IReadOnlyList<string> SubKeyNames(RegistryKeyPath key) =>
         Read(key, k => (IReadOnlyList<string>)[.. k.GetSubKeyNames().Order(StringComparer.OrdinalIgnoreCase)], []);
 
+    /// <summary>The keys beside <paramref name="key"/>, itself among them, in the order the tree lists them: the subkeys of the key above
+    /// it — or, for a hive, the hives.</summary>
+    public static IReadOnlyList<RegistryKeyPath> KeysBeside(RegistryKeyPath key) =>
+        key.IsHive ? [.. RegistryRoot.All.Select(RegistryKeyPath.HiveOf)] : [.. SubKeyNames(key.Parent).Select(key.Sibling)];
+
     /// <summary>How many subkeys the key has — a count the registry keeps, so no huge hive's names are enumerated.</summary>
     public static int SubKeyCount(RegistryKeyPath key) => Read(key, k => k.SubKeyCount, 0);
 

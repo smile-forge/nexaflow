@@ -40,7 +40,13 @@ public sealed class AiStatusDot : TemplatedControl
     public static readonly StyledProperty<bool> IsStartingProperty =
         AvaloniaProperty.Register<AiStatusDot, bool>(nameof(IsStarting));
 
-    public AiStatusDot() => ShowState();
+    public AiStatusDot()
+    {
+        // A templated control is left out of what a screen reader goes through until it says otherwise.
+        AutomationProperties.SetAccessibilityView(this, AccessibilityView.Content);
+        AutomationProperties.SetName(this, Str.Get("Shell.AiBar.Status.Name"));
+        ShowState();
+    }
 
     /// <summary>Whether the workspace is still connecting its AI, so nothing typed can reach it yet.</summary>
     public bool IsStarting
@@ -96,13 +102,13 @@ public sealed class AiStatusDot : TemplatedControl
         PseudoClasses.Set(Warned, warned);
         PseudoClasses.Set(Listening, listened);
 
-        ToolTip.SetTip(this,
-            starting ? Str.Get("Shell.AiBar.Status.Starting") :
-            busy     ? Str.Get("Shell.AiBar.Status.Busy") :
-            handler  ? Str.Format("Shell.AiBar.Status.HandlerFormat", HandlerSymbol!) :
-            warned   ? Warning :
-            listened ? Str.Get("Shell.AiBar.Status.Listening") :
-                       Str.Get("Shell.AiBar.Status.Ready"));
-        AutomationProperties.SetItemStatus(this, starting ? Str.Get("Shell.AiBar.Status.Starting") : warned ? Warning : "");
+        var says = starting ? Str.Get("Shell.AiBar.Status.Starting") :
+                   busy     ? Str.Get("Shell.AiBar.Status.Busy") :
+                   handler  ? Str.Format("Shell.AiBar.Status.HandlerFormat", HandlerSymbol!) :
+                   warned   ? Warning! :
+                   listened ? Str.Get("Shell.AiBar.Status.Listening") :
+                              Str.Get("Shell.AiBar.Status.Ready");
+        ToolTip.SetTip(this, says);
+        AutomationProperties.SetItemStatus(this, says);
     }
 }

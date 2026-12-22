@@ -15,16 +15,19 @@ namespace Nexaflow.Session.Services;
 /// </summary>
 public sealed class WorkspaceRibbon
 {
-    private readonly RibbonLayoutService _file;
+    private readonly Func<string> _workspaceDir;
     private readonly object _gate = new();
     private List<RibbonEntry>? _entries;
 
-    public WorkspaceRibbon(string workspaceDir) => _file = new RibbonLayoutService(workspaceDir);
+    /// <param name="workspaceDir">The workspace's folder, asked at each read and save so a rename is followed.</param>
+    public WorkspaceRibbon(Func<string> workspaceDir) => _workspaceDir = workspaceDir;
+
+    private RibbonLayoutService SavedLayout => new(_workspaceDir());
 
     /// <summary>The buttons, half-height groups and separators, in order: as saved, or the shipped ones while nothing is.</summary>
     public IReadOnlyList<RibbonEntry> Entries
     {
-        get { lock (_gate) return _entries ??= _file.Load() is { Count: > 0 } saved ? saved : RibbonLayoutService.LoadDefaults(); }
+        get { lock (_gate) return _entries ??= SavedLayout.Load() is { Count: > 0 } saved ? saved : RibbonLayoutService.LoadDefaults(); }
     }
 
     /// <summary>Raised after the ribbon changed, with who changed it — null for a pin or the shipped buttons put back, which
@@ -117,7 +120,7 @@ public sealed class WorkspaceRibbon
         lock (_gate)
         {
             _entries = entries;
-            _file.Save(entries);
+            SavedLayout.Save(entries);
         }
         Changed?.Invoke(by);
     }

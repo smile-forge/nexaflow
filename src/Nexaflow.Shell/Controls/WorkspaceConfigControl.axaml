@@ -11,7 +11,7 @@
 
     <ScrollViewer Padding="20,12">
         <StackPanel>
-            <Button Content="{loc:Str Shell.Workspace.Add}" Classes="topBarAction" HorizontalAlignment="Left" Margin="0,0,0,10"
+            <Button x:Name="AddButton" Content="{loc:Str Shell.Workspace.Add}" Classes="topBarAction" HorizontalAlignment="Left" Margin="0,0,0,10"
                     Click="OnAddClick" AutomationProperties.AutomationId="Workspaces_Add"/>
 
             <!-- The saved workspaces, as copies edited here and written back on Apply; dragged to reorder. -->

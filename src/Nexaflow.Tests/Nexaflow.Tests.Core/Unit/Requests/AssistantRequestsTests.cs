@@ -193,7 +193,7 @@ public class AssistantRequestsTests
                      return (AiResponse?)null;
                  });
         string? offered = null;
-        requests.Cancelled += text => offered = text;
+        requests.WordsHandedBack += text => offered = text;
 
         var run = requests.SendAsync("rename them", new Page());
         requests.Cancel();
@@ -201,6 +201,69 @@ public class AssistantRequestsTests
 
         Assert.AreEqual("rename them", offered);
         Assert.IsFalse(requests.IsBusy);
+    }
+
+    [TestMethod]
+    public async Task ACancel_OffersWhatWasSentToJoinTheRunToo_AndNotWhatBackgroundWorkCameTo()
+    {
+        var (assistant, bar, requests) = Setup();
+        assistant.RunAgentAsync(Arg.Any<IPageViewModel?>(), "rename them", Arg.Any<bool>(), Arg.Any<IAIResponseHandler>(), Arg.Any<AgentRunOptions>(), Arg.Any<CancellationToken>())
+                 .Returns(async ci =>
+                 {
+                     await Task.Delay(Timeout.Infinite, ci.ArgAt<CancellationToken>(5));
+                     return (AiResponse?)null;
+                 });
+        string? offered = null;
+        requests.WordsHandedBack += text => offered = text;
+        var page = new Page();
+
+        var run = requests.SendAsync("rename them", page);
+        await requests.SendAsync("only the photos", page);
+        await requests.PickUpAsync(page, "the picture", "a.png was made");
+        requests.Cancel();
+        await run;
+
+        Assert.AreEqual("rename them\nonly the photos", offered);
+        Assert.AreEqual(0, bar.Shown.Queued.Count, "nothing is left for the next run to take up as its own");
+    }
+
+    [TestMethod]
+    public async Task AFailure_OffersWhatWasSentToJoinTheRun()
+    {
+        var (assistant, _, requests) = Setup();
+        var fails = new TaskCompletionSource<AiResponse?>();
+        assistant.RunAgentAsync(Arg.Any<IPageViewModel?>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IAIResponseHandler>(), Arg.Any<AgentRunOptions>(), Arg.Any<CancellationToken>())
+                 .Returns(fails.Task);
+        string? offered = null;
+        requests.WordsHandedBack += text => offered = text;
+        var page = new Page();
+
+        var run = requests.SendAsync("first", page);
+        await requests.SendAsync("second", page);
+        fails.SetException(new InvalidOperationException("no model"));
+        await run;
+
+        Assert.AreEqual("second", offered);
+    }
+
+    [TestMethod]
+    public async Task WordsSentWhileTheBarIsBeingFilled_RunAfterIt()
+    {
+        var (assistant, bar, requests) = Setup();
+        var fills = new TaskCompletionSource<AiResponse?>();
+        assistant.RunAgentAsync(Arg.Any<IPageViewModel?>(), "first", Arg.Any<bool>(), Arg.Any<IAIResponseHandler>(), Arg.Any<AgentRunOptions>(), Arg.Any<CancellationToken>())
+                 .Returns(fills.Task);
+        assistant.RunAgentAsync(Arg.Any<IPageViewModel?>(), "second", Arg.Any<bool>(), Arg.Any<IAIResponseHandler>(), Arg.Any<AgentRunOptions>(), Arg.Any<CancellationToken>())
+                 .Returns(AiResponse.AsMessage("two"));
+        var page = new Page();
+
+        var run = requests.SendAsync("first", page);
+        await requests.SendAsync("second", page);
+        fills.SetResult(AiResponse.AsPrefill("git status"));
+        await run;
+
+        CollectionAssert.AreEqual(new[] { "git status" }, bar.Prefilled);
+        CollectionAssert.AreEqual(new[] { "first", "second" }, bar.Shown.Begun);
     }
 
     [TestMethod]

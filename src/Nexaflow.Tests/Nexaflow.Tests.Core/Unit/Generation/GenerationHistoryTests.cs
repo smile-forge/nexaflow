@@ -32,7 +32,7 @@ public class GenerationHistoryTests
         if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
     }
 
-    private GenerationHistory History(GenerationHistoryConfig? settings = null) => new(Path.Combine(_folder, "generations"), settings ?? new(), Thumbnails);
+    private GenerationHistory History(GenerationHistoryConfig? settings = null) => new(() => Path.Combine(_folder, "generations"), settings ?? new(), Thumbnails);
 
     private static MadeWith Made(string prompt, int day = 0, MakingKind kind = MakingKind.Drawn, string model = "Z-Image Turbo") => new()
     {
@@ -178,5 +178,23 @@ public class GenerationHistoryTests
         StringAssert.Contains(record.ModelText, "a heron at dawn");
         StringAssert.Contains(record.ModelText, "z-image-turbo", "the whole record, its model's id too");
         Assert.IsTrue((await tool.InvokeAsync(new JsonObject { ["path"] = Path.Combine(_folder, "elsewhere.png") }, default)).IsError);
+    }
+
+    [TestMethod]
+    public void ItsFolderMoved_AsWhenItsWorkspaceIsRenamed_IsFollowed_ThumbnailsAndAll()
+    {
+        var folder  = Path.Combine(_folder, "before");
+        var history = new GenerationHistory(() => folder, new(), Thumbnails);
+        history.Record(Made("a lighthouse"), Saved("one.png"), kept: true, Picture);
+
+        var moved = Path.Combine(_folder, "after");
+        Directory.Move(folder, moved);
+        folder = moved;
+        history.Record(Made("a harbour", day: 1), Saved("two.png"), kept: true, Picture);
+
+        var entries = history.Query(new GenerationQuery());
+        CollectionAssert.AreEqual(new[] { "a harbour", "a lighthouse" }, entries.Select(entry => entry.Made.Prompt).ToArray());
+        Assert.IsTrue(entries.All(entry => File.Exists(entry.Thumbnail)));
+        Assert.IsFalse(Directory.Exists(Path.Combine(_folder, "before")));
     }
 }

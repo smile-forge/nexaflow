@@ -230,7 +230,7 @@ public class GenerationToolsTests
             Picture  = Nexaflow.Media.Png.PngEncoder.EncodeRgb(new byte[2 * 2 * 3], 2, 2),
             Settings = new([new(1, 1)]) { Seeds = true, MaxPictures = 2 },
         };
-        var history = new GenerationHistory(Path.Combine(_home, "generations"), new GenerationHistoryConfig(), Framing);
+        var history = new GenerationHistory(() => Path.Combine(_home, "generations"), new GenerationHistoryConfig(), Framing);
         var files = new GeneratedFiles(new PathScope([], [Context]), Drafts, kind => Path.Combine(_home, "offered", kind.ToString()),
                                        made => { _opened.Add(made); return Task.CompletedTask; }, history: history);
         var tool = new GenerateImageTool(painter, null, files);

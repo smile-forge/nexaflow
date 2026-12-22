@@ -23,6 +23,10 @@ public sealed class AssistantRequests(Func<IAnswersRequests> assistant, IAssista
     /// <summary>The surface the run under way answers on, or null when none is: while set, what is sent joins that run.</summary>
     private IAIResponseHandler? _running;
 
+    /// <summary>What the user sent to join the run under way, as they typed it: told apart from the outcome of background work, which joins
+    /// it the same way.</summary>
+    private readonly List<string> _joined = [];
+
     /// <summary>The latest request's cancellation: <see cref="Cancel"/> trips it, and a newer request replaces it.</summary>
     private CancellationTokenSource? _latest;
 
@@ -35,8 +39,9 @@ public sealed class AssistantRequests(Func<IAnswersRequests> assistant, IAssista
     /// <summary>Something that answers a request failed: what went wrong, for the window to say. The run it was part of ends.</summary>
     public event Action<Exception>? Failed;
 
-    /// <summary>The user cancelled the request they sent, and sent nothing since: the words they sent, for the bar to offer again.</summary>
-    public event Action<string>? Cancelled;
+    /// <summary>A run ended with words of the user's nothing came of, for the bar to offer again: cancelled, the request it was answering
+    /// and what was sent to join it; failed, what was sent to join it.</summary>
+    public event Action<string>? WordsHandedBack;
 
     /// <summary>
     /// Sends what the user typed about <paramref name="page"/>, the page in front of them. With a run under way it joins that run and
@@ -44,7 +49,7 @@ public sealed class AssistantRequests(Func<IAnswersRequests> assistant, IAssista
     /// </summary>
     public async Task SendAsync(string text, IPageViewModel? page)
     {
-        if (_running is not null) { _running.Enqueue(text); return; }
+        if (_running is not null) { _joined.Add(text); _running.Enqueue(text); return; }
 
         // A new request cancels the one before it; an approval that one waits on is denied through its token.
         _latest?.Cancel();
@@ -55,11 +60,7 @@ public sealed class AssistantRequests(Func<IAnswersRequests> assistant, IAssista
         await RunTurnsAsync(surface,
                             () => RunTypedTurnAsync(text, page, surface, token),
                             leftover => RunTypedTurnAsync(leftover, page, surface, token),
-                            onCancelled: () =>
-                            {
-                                // Only the user's own cancel offers the words again: a newer request has its own words in the bar.
-                                if (token.IsCancellationRequested && _latest?.Token == token) Cancelled?.Invoke(text);
-                            });
+                            asked: text);
     }
 
     /// <summary>
@@ -83,7 +84,7 @@ public sealed class AssistantRequests(Func<IAnswersRequests> assistant, IAssista
             return await RunAgentTurnAsync(context, PickUp(outcome), surface, includeContext: true, token);
         }
 
-        await RunTurnsAsync(surface, PickUpTurn, leftover => RunTypedTurnAsync(leftover, context, surface, token), onCancelled: null);
+        await RunTurnsAsync(surface, PickUpTurn, leftover => RunTypedTurnAsync(leftover, context, surface, token), asked: null);
     }
 
     /// <summary>Cancels the latest request: the agent's run stops at its next step, and an approval it waits on is denied.</summary>
@@ -100,30 +101,38 @@ public sealed class AssistantRequests(Func<IAnswersRequests> assistant, IAssista
 
     /// <summary>
     /// Runs a run's turns on <paramref name="surface"/>: the first, then each follow-up sent after the run's last turn boundary, until
-    /// one ends other than completed. While it runs, words sent meanwhile join it.
+    /// nothing more was sent or one is cancelled or fails. While it runs, words sent meanwhile join it; those it never came to are handed back.
     /// </summary>
-    private async Task RunTurnsAsync(IAIResponseHandler surface, Func<Task<TurnOutcome>> first, Func<string, Task<TurnOutcome>> next,
-                                     Action? onCancelled)
+    /// <param name="asked">What the user typed that the first turn answers; null when it answers nothing they typed.</param>
+    private async Task RunTurnsAsync(IAIResponseHandler surface, Func<Task<TurnOutcome>> first, Func<string, Task<TurnOutcome>> next, string? asked)
     {
         _running = surface;
         SetBusy(true);
         try
         {
+            IEnumerable<string> answering = asked is null ? [] : [asked];
             var outcome = await first();
             while (true)
             {
-                if (outcome == TurnOutcome.Cancelled) { onCancelled?.Invoke(); break; }
-                if (outcome != TurnOutcome.Completed) break;   // Prefill / Error
+                var leftover = surface.DrainQueue();
+                var typed    = leftover.Where(_joined.Contains).ToList();
+                if (outcome is TurnOutcome.Cancelled or TurnOutcome.Error)
+                {
+                    List<string> unanswered = outcome == TurnOutcome.Cancelled ? [.. answering, .. typed] : typed;
+                    if (unanswered.Count > 0) WordsHandedBack?.Invoke(string.Join("\n", unanswered));
+                    break;
+                }
 
                 // Words arrived after the run's last turn boundary: run them as a fresh follow-up.
-                var leftover = surface.DrainQueue();
                 if (leftover.Count == 0) break;
-                outcome = await next(string.Join("\n", leftover));
+                answering = typed;
+                outcome   = await next(string.Join("\n", leftover));
             }
         }
         finally
         {
             _running = null;
+            _joined.Clear();
             SetBusy(false);
         }
     }

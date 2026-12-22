@@ -4,6 +4,7 @@ using Avalonia.Media.Fonts;
 using Nexaflow.Fonts;
 using SkiaSharp;
 using Nexaflow.Visuals.Avalonia.Icons;
+using Nexaflow.Visuals.Avalonia.Text.Fonts;
 
 namespace Nexaflow.Visuals.Avalonia.Text.Painting;
 
@@ -100,6 +101,20 @@ public sealed class SystemFaces : FontCollectionBase
             : null;
         glyphTypeface = made!;
         return made is not null;
+    }
+
+    /// <summary>
+    /// <paramref name="family"/> set as <paramref name="asked"/> is, then each face it holds as itself, the most like that first: the faces of
+    /// one family need not hold the same characters — Segoe UI has arrows at its regular weight that it lacks in bold.
+    /// </summary>
+    internal IEnumerable<Typeface> FacesLike(string family, Typeface asked)
+    {
+        var named = Typefaces.Family(family);
+        return Faces(family)
+            .OrderBy(face => face.Slant != SKFontStyleSlant.Upright == (asked.Style != FontStyle.Normal) ? 0 : 1)
+            .ThenBy(face => Math.Abs(face.Weight - (int)asked.Weight))
+            .Select(face => new Typeface(named, face.Slant == SKFontStyleSlant.Upright ? FontStyle.Normal : FontStyle.Italic, (FontWeight)face.Weight))
+            .Prepend(new Typeface(named, asked.Style, asked.Weight, asked.Stretch));
     }
 
     private string? Addressed(string family)

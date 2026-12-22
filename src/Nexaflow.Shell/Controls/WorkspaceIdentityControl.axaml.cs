@@ -90,7 +90,7 @@ public partial class WorkspaceIdentityControl : UserControl, IConfigChangeTracke
 
     private void Revalidate()
     {
-        var valid = !string.IsNullOrWhiteSpace(_edit.Name) && !NameCollides(_edit.Name);
+        var valid = WorkspaceManager.IsUsableName(_edit.Name) && !NameCollides(_edit.Name);
         if (valid == IsValid) return;
         IsValid = valid;
         IsValidChanged?.Invoke(this, EventArgs.Empty);

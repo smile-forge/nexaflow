@@ -23,7 +23,7 @@ namespace Nexaflow.Shell.Controls;
 /// workspace added here is taken through.
 /// </summary>
 [ViewFor(typeof(WorkspacesConfigViewModel))]
-public partial class WorkspaceConfigControl : UserControl, ICustomConfigApply, IConfigChangeTracker
+public partial class WorkspaceConfigControl : UserControl, ICustomConfigApply, IConfigChangeTracker, IConfigValidation
 {
     private ObservableCollection<Workspace>? _editWorkspaces;
     private WorkspacesConfig? _config;
@@ -102,7 +102,24 @@ public partial class WorkspaceConfigControl : UserControl, ICustomConfigApply, I
 
     public event EventHandler? HasChangesChanged;
 
-    private void RaiseHasChanges() => HasChangesChanged?.Invoke(this, EventArgs.Empty);
+    private void RaiseHasChanges()
+    {
+        Revalidate();
+        HasChangesChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Whether every row's name can be a workspace's, and no two are the same. Nothing is applied, or added, until they are.</summary>
+    public bool IsValid { get; private set; } = true;
+
+    public event EventHandler? IsValidChanged;
+
+    private void Revalidate()
+    {
+        var valid = _editWorkspaces is null || WorkspaceManager.AreUsableNames(_editWorkspaces.Select(row => row.Name));
+        if (valid == IsValid) return;
+        IsValid = AddButton.IsEnabled = valid;
+        IsValidChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>True when the rows no longer stand for the saved list one for one, in order, with the same name, colour and icon.</summary>
     private bool RowsDifferFromSaved()
@@ -132,56 +149,21 @@ public partial class WorkspaceConfigControl : UserControl, ICustomConfigApply, I
 
     public void Apply()
     {
-        if (_config is null || _editWorkspaces is null || _model is null) return;
+        if (_config is null || _editWorkspaces is null || _model is null || !IsValid) return;
 
-        var saved     = _model.Saved;
-        var runtimes  = _model.Runtimes;
-        var survivors = new HashSet<Workspace>();
-        var ordered   = new List<Workspace>();
+        var runtimes = _model.Runtimes;
+        var rows     = _editWorkspaces.ToList();
+        var applied  = _model.Saved.ApplyRows(
+            [.. rows.Select(row => new WorkspaceRow(row.Name, row.Color, row.Icon, _editToOriginal.GetValueOrDefault(row), _editCloneSource.GetValueOrDefault(row)))],
+            isShown: workspace => runtimes.HasWindows(workspace),
+            close:   workspace => runtimes.Close(workspace));
 
-        foreach (var edit in _editWorkspaces)
+        foreach (var (row, workspace) in rows.Zip(applied))
         {
-            Workspace original;
-            if (_editToOriginal.TryGetValue(edit, out var existing))
-            {
-                existing.Name  = edit.Name;
-                existing.Color = edit.Color;
-                existing.Icon  = edit.Icon;
-                original = existing;
-            }
-            else if (_editCloneSource.TryGetValue(edit, out var source))
-            {
-                original       = saved.CloneWorkspace(source, edit.Name);
-                original.Color = edit.Color;
-                original.Icon  = edit.Icon;
-                _editToOriginal[edit] = original;   // a saved row now, which Configure can resolve
-                _editCloneSource.Remove(edit);
-            }
-            else
-            {
-                original       = saved.AddWorkspace(edit.Name);
-                original.Color = edit.Color;
-                original.Icon  = edit.Icon;
-                _editToOriginal[edit] = original;
-            }
-            survivors.Add(original);
-            ordered.Add(original);
+            _editToOriginal[row] = workspace;   // a saved row now, which Configure can resolve
+            _editCloneSource.Remove(row);
+            row.Name = workspace.Name;          // as it was saved (trimmed), so the row matches again
         }
-
-        // The workspaces deleted here go — never one a window shows, and never the last. One left dormant ends with it.
-        foreach (var workspace in saved.Workspaces.ToList())
-            if (!survivors.Contains(workspace) && !runtimes.HasWindows(workspace) && saved.RemoveWorkspace(workspace))
-                runtimes.Close(workspace);
-
-        // The saved order follows the rows', so the selector and the file agree.
-        for (var i = 0; i < ordered.Count; i++)
-        {
-            var at = saved.Workspaces.IndexOf(ordered[i]);
-            if (at >= 0 && at != i) saved.Workspaces.Move(at, i);
-        }
-
-        // Writing the list is WorkspaceManager's: it keeps a workspace still in use, which the removal above refused to drop.
-        saved.SaveWorkspaces();
         RaiseHasChanges();
     }
 
@@ -237,7 +219,10 @@ public partial class WorkspaceConfigControl : UserControl, ICustomConfigApply, I
         if (source is null) return;   // a new, unsaved workspace has no settings to copy
 
         var (icon, _) = WorkspaceStyle.Random();
-        var clone = new Workspace { Name = edit.Name + " copy", Color = RandomSwatchColor(), Icon = icon };
+        var taken = _editWorkspaces.Select(row => row.Name.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var name  = edit.Name.Trim() + " copy";
+        for (var i = 2; taken.Contains(name); i++) name = $"{edit.Name.Trim()} copy {i}";
+        var clone = new Workspace { Name = name, Color = RandomSwatchColor(), Icon = icon };
         _editCloneSource[clone] = source;
         _editWorkspaces.Insert(_editWorkspaces.IndexOf(edit) + 1, clone);
     }

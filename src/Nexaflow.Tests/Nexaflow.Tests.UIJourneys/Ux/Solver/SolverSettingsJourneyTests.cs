@@ -14,12 +14,13 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 /// The Solver's settings, changed in Options, change the Solver opened after: set to start in LaTeX with the palette folded, it opens
 /// on the LaTeX editor with the palette away; set to radians and two decimal places, sin(90) is answered as 0.89 — not 1, as degrees
 /// would have it, nor to six places. A symbol pressed on the navigator joins the recent strip and is written to the Solver's saved
-/// settings, so the strip outlives the app.
+/// settings, so the strip outlives the app. A problem in words is handed whole to the model: Solve asks it for the answer alone, Solve by
+/// steps for the working, and each is put among the results as the model wrote it.
 /// Interactive desktop only — run with --filter "TestCategory=UI".
 /// </summary>
 [TestClass]
 [CoversNode("solver")]
-public class SolverSettingsJourneyTests : OptionsOverlayJourney
+public class SolverSettingsJourneyTests : AssistantJourney
 {
     [TestMethod]
     [JourneyCovers("node:solver-config")]
@@ -28,7 +29,15 @@ public class SolverSettingsJourneyTests : OptionsOverlayJourney
     [JourneyCovers("config:SolverConfig.Angles")]
     [JourneyCovers("config:SolverConfig.DecimalPlaces")]
     [JourneyCovers("config:SolverConfig.RecentSymbols")]
+    [JourneyCovers("node:solver-ai-solve")]
     public void Settings_changed_in_Options_govern_the_Solver_opened_after_and_a_symbol_used_is_kept()
+    {
+        RunStep("settings changed in Options govern the Solver opened after, and a symbol used is kept", SettingsGovern);
+        RunStep("a problem in words is handed to the model, for its answer or its working", HandedToTheModel);
+        AssertJourney();
+    }
+
+    private void SettingsGovern()
     {
         // ── Options → Solver ─────────────────────────────────────────────────────
         var list = OpenOptions();
@@ -71,9 +80,32 @@ public class SolverSettingsJourneyTests : OptionsOverlayJourney
         CheckDoes("'=' answers it", "SolverChip_equals_eval", () => WaitForId("Solver_ResultBody", 6) is not null);
         Check("in radians, to two places: 0.89", () =>
             WaitForFs(() => Answer() is var answer && answer.Contains("0.89") && !answer.Contains("0.894"), 5));
-
-        AssertJourney();
     }
+
+    private void HandedToTheModel()
+    {
+        const string problem = "A ferry covers 30 km in 2 hours. How fast is it?";
+        ChatSays(problem, ScriptedReply.Says("Fifteen kilometres an hour."));
+        Model.Answer(request => request.LastSaid.Contains(problem, StringComparison.Ordinal) && request.System.Contains("step by step", StringComparison.Ordinal),
+                     _ => ScriptedReply.Says("1. Divide the distance by the time."));
+
+        Assert.IsNotNull(OpenPageViaSlash("Solver", "SolverView"), "The Solver did not open.");
+        CheckDoes("Text takes a problem in words", "Solver_Mode_Text", () => WaitForId("Solver_TextInput", 6) is not null);
+        Check("The problem is typed", () =>
+        {
+            WaitForId("Solver_TextInput", 3)?.Click();
+            if (!InFront()) return false;
+            Keyboard.Type(problem);
+            return WaitForId("SolverChip_ai_solve", 6) is not null;
+        });
+
+        CheckDoes("Solve answers it", "SolverChip_ai_solve", () => ResultsSay("Fifteen kilometres an hour."));
+        Check("The model was asked for the answer alone", () => ChatAsked[^1].System.Contains("Give ONLY the answer", StringComparison.Ordinal));
+        CheckDoes("Solve by steps works it through", "SolverChip_ai_steps", () => ResultsSay("Divide the distance by the time."));
+        Check("beside the answer already there", () => ResultsSay("Fifteen kilometres an hour."));
+    }
+
+    private bool ResultsSay(string text) => WaitForFs(() => SurfaceText("Solver_Results").Contains(text, StringComparison.Ordinal), 15);
 
     /// <summary>
     /// Presses the first symbol the navigator reaches, opening the first group of each ring until a ring of symbols, and gives its

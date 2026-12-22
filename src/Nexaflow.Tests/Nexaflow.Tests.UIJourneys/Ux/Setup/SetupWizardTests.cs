@@ -76,6 +76,7 @@ public class SetupWizardTests
     [CoversNode("ws-harness-choice")]
     [CoversNode("opt-section-shell")]
     [CoversNode("opt-shell-text-size")]
+    [JourneyCovers("node:opt-setup-wizard")]
     public void FirstRunWizard_ConfiguresEveryStep_AndPersistsToDisk()
     {
         const string chosenTheme   = "Ocean";               // not the default (Dark)
@@ -99,6 +100,13 @@ public class SetupWizardTests
         textSizeCombo.Select(chosenTextSize);
         var compactView = WaitFor(() => wizard.FindFirstDescendant(cf => cf.ByAutomationId("ShellCompactViewToggle"))?.AsToggleButton());
         compactView.Toggle();   // on by default; off, the file lists' rows are a tenth taller
+        ClickNext(wizard);
+
+        // ── Back returns to a step as it was left ──
+        WaitUntil(() => wizard.FindFirstDescendant(cf => cf.ByAutomationId("ShellThemeCombo")) is null);
+        WizardButton(wizard, "WizardBackButton").Invoke();
+        var themeAgain = WaitFor(() => wizard.FindFirstDescendant(cf => cf.ByAutomationId("ShellThemeCombo"))?.AsComboBox());
+        Assert.AreEqual(chosenTheme, themeAgain.SelectedItem?.Text, "Back lost what the step was given.");
         ClickNext(wizard);
 
         // ── Who runs the AI — asked only on a machine that can run Nexaflow's own model. This journey sets up a
@@ -206,6 +214,7 @@ public class SetupWizardTests
 
     [TestMethod]
     [CoversNode("ws-harness-choice")]
+    [SecondLaunch(SecondLaunchReason.SecondState, "the wizard runs once, on a first run: another way through it needs another")]
     public void ChoosingOwnModels_OffersTheirDownload_AndLaterDownloadsNothing()
     {
         var wizard = WaitForWindow("Nexaflow Setup");
@@ -228,6 +237,7 @@ public class SetupWizardTests
 
     [TestMethod]
     [CoversNode("ws-harness-choice")]
+    [SecondLaunch(SecondLaunchReason.SecondState, "the wizard runs once, on a first run, and here it leaves downloads going")]
     public void DownloadNow_StartsTheModelsDownloading_InTheStep()
     {
         var wizard = WaitForWindow("Nexaflow Setup");

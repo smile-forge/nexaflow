@@ -60,9 +60,10 @@ internal sealed class FaceFallback
                                                           culture.Length > 0 ? [culture] : [], codepoint);
         if (system?.FamilyName is not { Length: > 0 } family) return _asked;
 
-        var found = new Typeface(Typefaces.Family(family), _asked.Style, _asked.Weight, _asked.Stretch);
+        foreach (var typeface in SystemFaces.Instance.FacesLike(family, _asked))
+            if (FontManager.Current.TryGetGlyphTypeface(typeface, out var glyphs) && glyphs.CharacterToGlyphMap.ContainsGlyph(codepoint)) return typeface;
 
-        return FontManager.Current.TryGetGlyphTypeface(found, out var glyphs) && glyphs.CharacterToGlyphMap.ContainsGlyph(codepoint) ? found : _asked;
+        return _asked;
     }
 
     /// <summary>Each family a face naming several names after the first it opens as — each as a face of its own, in the order named.</summary>

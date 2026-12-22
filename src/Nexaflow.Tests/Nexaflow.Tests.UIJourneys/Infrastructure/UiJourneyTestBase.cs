@@ -240,7 +240,7 @@ public abstract partial class UiJourneyTestBase : FileSystemUiTestBase
     protected bool AskTheAiBar(string text)
     {
         var bar = WaitForId("AiInputBox", 10);
-        if (bar is null || !WaitForFs(() => bar.IsEnabled, 30)) return false;
+        if (bar is null || !WaitForFs(() => bar.IsEnabled && MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("AiBar_Queue")) is null, 30)) return false;
         bar.Click();
         Keyboard.Type(text);
         Wait.UntilInputIsProcessed();
@@ -260,13 +260,14 @@ public abstract partial class UiJourneyTestBase : FileSystemUiTestBase
     });
 
     /// <summary>Ends the journey: says where its time went, then fails once listing every check that missed.</summary>
-    protected void AssertJourney([System.Runtime.CompilerServices.CallerMemberName] string journey = "")
+    protected void AssertJourney([System.Runtime.CompilerServices.CallerMemberName] string journey = "", bool appEnds = false)
     {
         ReportTimings(journey);
-        Assert.IsFalse(App.HasExited, "App exited during the journey.");
+        var ended = App.HasExited && !appEnds ? "App exited during the journey." : null;
         ReportSkippedSteps();
         if (_failures.Count > 0)
-            Assert.Fail($"{_failures.Count}/{_checks} control checks failed:\n  - " + string.Join("\n  - ", _failures));
+            Assert.Fail($"{(ended is null ? "" : ended + " ")}{_failures.Count}/{_checks} control checks failed:\n  - " + string.Join("\n  - ", _failures));
+        if (ended is not null) Assert.Fail(ended);
     }
 
     /// <summary>The journey's time from its first check to its last, and the checks it went on — each with the steps

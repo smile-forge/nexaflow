@@ -10,6 +10,7 @@ using Nexaflow.Shell.Services;
 using Nexaflow.Features.Common;
 using Nexaflow.Providers.Common;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.IO.Common.Locations;
 
 namespace Nexaflow.Tests.Core.Unit;
 
@@ -58,7 +59,7 @@ public class WorkspaceManagerTests
     // Skips disk-loading of shared services so a workspace's hand-set AiConfig/Persona survive into CloneWorkspace.
     private static void StubSharedServices(Workspace p)
         => typeof(Workspace).GetProperty(nameof(Workspace.Ribbon))!
-        .SetValue(p, new WorkspaceRibbon(p.Dir));
+        .SetValue(p, new WorkspaceRibbon(() => p.Dir));
 
     // ── UniqueWorkspaceName ──
 
@@ -139,6 +140,143 @@ public class WorkspaceManagerTests
         var saved = LoadPersisted();
         Assert.AreEqual("Keep",    saved.Contexts.Single().Name);
         Assert.AreEqual("#222222", saved.Contexts.Single().Color);
+    }
+
+    [TestMethod]
+    public void RenameWorkspace_AndItsRibbonAndConnections_AreSavedWhereItIsNow()
+    {
+        var p = new Workspace { Name = "Original" };
+        InitWith(p);
+        p.EnsureSharedServicesLoaded();
+        p.Ribbon!.Save([new RibbonEntry { Label = "Before", PageKind = "Notes" }], by: this);
+        var oldDir = p.Dir;
+
+        _saved.RenameWorkspace(p, "Renamed");
+        p.Ribbon.Save([new RibbonEntry { Label = "After", PageKind = "Notes" }], by: this);
+        p.Connections!.Save(new ConnectionProfile("nas", "sftp", "NAS", "nas.local"));
+
+        Assert.IsFalse(Directory.Exists(oldDir), "nothing is written under the name it had");
+        Assert.AreEqual("After", new WorkspaceRibbon(() => p.Dir).Entries.Single().Label);
+        Assert.AreEqual("nas", new WorkspaceConnections(() => p.Dir, _config, _config.Credentials).All.Single().Id);
+    }
+
+    // ── ApplyRows: the list as Options edits it ──
+
+    /// <summary>A workspace with something in its folder that says whose it is.</summary>
+    private static Workspace Marked(Workspace workspace)
+    {
+        Directory.CreateDirectory(workspace.Dir);
+        File.WriteAllText(Path.Combine(workspace.Dir, "marker.txt"), workspace.Name);
+        return workspace;
+    }
+
+    private static string MarkOf(Workspace workspace) => File.ReadAllText(Path.Combine(workspace.Dir, "marker.txt"));
+
+    private static WorkspaceRow Row(Workspace saved, string? name = null) => new(name ?? saved.Name, saved.Color, saved.Icon, saved);
+
+    private IReadOnlyList<Workspace> ApplyRows(params WorkspaceRow[] rows) => _saved.ApplyRows(rows, isShown: _ => false, close: _ => { });
+
+    [TestMethod]
+    public void ApplyRows_ARenamedRow_KeepsItsFolder_AndTheOrderIsTheRows()
+    {
+        var a = new Workspace { Name = "A" };
+        var b = new Workspace { Name = "B" };
+        InitWith(a, b);
+        Marked(a);
+        Marked(b);
+        var oldDir = b.Dir;
+
+        ApplyRows(Row(b, " Desk "), Row(a));
+
+        Assert.AreEqual("Desk", b.Name);
+        Assert.AreEqual("B", MarkOf(b), "its settings follow its name");
+        Assert.IsFalse(Directory.Exists(oldDir));
+        CollectionAssert.AreEqual(new[] { "Desk", "A" }, LoadPersisted().Contexts.Select(c => c.Name).ToArray());
+    }
+
+    [TestMethod]
+    public void ApplyRows_TwoThatSwapNames_EachKeepsItsOwnFolder()
+    {
+        var a = new Workspace { Name = "A" };
+        var b = new Workspace { Name = "B" };
+        InitWith(a, b);
+        Marked(a);
+        Marked(b);
+
+        ApplyRows(Row(a, "B"), Row(b, "A"));
+
+        Assert.AreEqual("A", MarkOf(a));
+        Assert.AreEqual("B", MarkOf(b));
+        Assert.AreEqual(2, Directory.GetDirectories(Path.Combine(_baseDir, "Contexts")).Length);
+    }
+
+    [TestMethod]
+    public void ApplyRows_ARowTakingADeletedOnesName_KeepsItsOwnFolder_NotTheDeletedOnes()
+    {
+        var gone = new Workspace { Name = "Work" };
+        var kept = new Workspace { Name = "Work 2" };
+        InitWith(gone, kept);
+        Marked(gone);
+        Marked(kept);
+        var closed = new List<Workspace>();
+
+        _saved.ApplyRows([Row(kept, "Work")], isShown: _ => false, close: closed.Add);
+
+        Assert.AreEqual("Work 2", MarkOf(kept));
+        CollectionAssert.AreEqual(new[] { gone }, closed);
+        Assert.AreSame(kept, _saved.Workspaces.Single());
+        Assert.AreEqual(1, Directory.GetDirectories(Path.Combine(_baseDir, "Contexts")).Length, "what the deleted one kept is gone");
+    }
+
+    [TestMethod]
+    public void ApplyRows_ACloneOfADeletedWorkspace_StillHasItsSettings()
+    {
+        var source = new Workspace { Name = "Source" };
+        InitWith(source);
+        StubSharedServices(source);
+        source.Persona.Name = "TestPersona";
+
+        var clone = _saved.ApplyRows([new WorkspaceRow("Clone", "#123456", "★", Saved: null, CloneOf: source)], isShown: _ => false, close: _ => { }).Single();
+
+        var persona = new AiPersonaConfig();
+        _config.LoadFrom(clone.Dir, persona, persona.ConfigName);
+        Assert.AreEqual("TestPersona", persona.Name);
+        Assert.AreEqual("#123456", clone.Color);
+        Assert.AreSame(clone, _saved.Workspaces.Single());
+    }
+
+    [TestMethod]
+    public void ApplyRows_AWorkspaceAWindowShows_IsNotDeleted()
+    {
+        var shown = new Workspace { Name = "Shown" };
+        var other = new Workspace { Name = "Other" };
+        InitWith(shown, other);
+
+        _saved.ApplyRows([Row(other)], isShown: w => w == shown, close: _ => Assert.Fail("it is still in use"));
+
+        CollectionAssert.Contains(_saved.Workspaces, shown);
+    }
+
+    [TestMethod]
+    [DataRow(true, "A", "B")]
+    [DataRow(false, "A", " a ")]
+    [DataRow(false, "A", " ")]
+    [DataRow(false, "A", "x/y")]
+    [DataRow(false, "A", "dots.")]
+    [DataRow(false, "A", WorkspaceManager.OrphanQuarantineDir)]
+    public void AreUsableNames_EachAFoldersName_AndNoTwoTheSame(bool usable, string first, string second)
+        => Assert.AreEqual(usable, WorkspaceManager.AreUsableNames([first, second]));
+
+    [TestMethod]
+    public void ApplyRows_WithANameThatCannotBeUsed_ChangesNothing()
+    {
+        var a = new Workspace { Name = "A" };
+        var b = new Workspace { Name = "B" };
+        InitWith(a, b);
+
+        Assert.ThrowsExactly<ArgumentException>(() => ApplyRows(Row(a, "B"), Row(b)));
+
+        Assert.AreEqual("A", a.Name);
     }
 
     // ── DeleteWorkspace ──

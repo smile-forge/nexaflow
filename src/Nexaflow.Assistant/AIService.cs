@@ -637,7 +637,7 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
     // ── Persistence ───────────────────────────────────────────────────────
 
     private readonly WorkspaceRuntime _workspace;
-    private readonly string _baseDir;
+    private string ConversationsDir => _workspace.Workspace.ConversationsDir;
 
     /// <summary>Where calls that run on in the background are set going; null where there is no list of them to show.</summary>
     private readonly BackgroundJobs? _jobs;
@@ -680,8 +680,6 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
     /// <param name="shell">The shell's settings, whose Enhanced AI Protection Mode frames every prompt the assistant makes.</param>
     /// <param name="security">The security settings, which say whether the assistant may see the open windows.</param>
     /// <param name="language">The UI language, which a spoken conversation is held in.</param>
-    /// <param name="conversationsDir">Full path to the directory where this workspace's conversations are stored.</param>
-    
     /// <summary>The workspace's generation history, which every picture its models make is added to.</summary>
     private readonly Generation.GenerationHistory _history;
 
@@ -690,7 +688,7 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
     /// <param name="speech">The microphone and speakers a spoken conversation is held through, as the platform opens them.</param>
     /// <param name="jobs">Where slow tool calls run on in the background; without it, every call is waited for.</param>
     public AIService(WorkspaceRuntime workspace, FeatureManager features, ProviderManager pool, ShellConfig shell, SecurityConfig security,
-                     LanguageManager language, string conversationsDir, string generationsDir, GenerationHistoryConfig generations, IPictureFitting framing,
+                     LanguageManager language, GenerationHistoryConfig generations, IPictureFitting framing,
                      ISpeechDevices speech, BackgroundJobs? jobs = null)
     {
         _workspace = workspace;
@@ -699,11 +697,9 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
         _shell     = shell;
         _security  = security;
         _language  = language;
-        _baseDir   = conversationsDir;
-        
         _jobs      = jobs;
         _framing   = framing;
-        _history   = new Generation.GenerationHistory(generationsDir, generations, framing);
+        _history   = new Generation.GenerationHistory(() => workspace.Workspace.GenerationsDir, generations, framing);
         SpeechDevices = speech;
         _readiness = new(() => _abilityConfig, id => _providers.GetValueOrDefault(id), () => workspace.Providers, pool, () => workspace.ShellServices);
     }
@@ -735,13 +731,13 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
 
     public Task<IEnumerable<ConversationRecord>> LoadConversationsAsync()
     {
-        _conversations = ConversationStore.Load(_baseDir);
+        _conversations = ConversationStore.Load(ConversationsDir);
         return Task.FromResult<IEnumerable<ConversationRecord>>(_conversations);
     }
 
     public Task SaveConversationAsync(ConversationRecord activeConversation)
     {
-        try { ConversationStore.Save(_baseDir, activeConversation); }
+        try { ConversationStore.Save(ConversationsDir, activeConversation); }
         catch { /* never crash on persistence failures */ }
         return Task.CompletedTask;
     }
@@ -768,7 +764,7 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
     {
         try
         {
-            ConversationStore.Delete(_baseDir, conversationId);
+            ConversationStore.Delete(ConversationsDir, conversationId);
             _conversations.RemoveAll(c => c.Id == conversationId);
         }
         catch { /* never crash on delete failures */ }
@@ -785,7 +781,7 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
     {
         try
         {
-            var dir = Path.Combine(_baseDir, conversationId);
+            var dir = Path.Combine(ConversationsDir, conversationId);
             Directory.CreateDirectory(dir);
             var file = Path.Combine(dir, ArtifactFileName(name));
             await File.WriteAllTextAsync(file, json);
@@ -798,7 +794,7 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
     {
         try
         {
-            var file = Path.Combine(_baseDir, conversationId, ArtifactFileName(name));
+            var file = Path.Combine(ConversationsDir, conversationId, ArtifactFileName(name));
             return File.Exists(file) ? await File.ReadAllTextAsync(file) : null;
         }
         catch { return null; }

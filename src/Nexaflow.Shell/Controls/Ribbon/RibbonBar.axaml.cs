@@ -7,6 +7,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Data;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Styling;
@@ -70,6 +71,14 @@ public partial class RibbonBar : UserControl, IDropTarget, IWeakEventSubscriber<
     {
         InitializeComponent();
         DropSurface.SetTarget(this, this);
+        // Escape puts a picker away, back to the button it was opened from.
+        StyleFlyoutCard.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape) return;
+            e.Handled = true;
+            StyleFlyout.IsOpen = false;
+            StyleFlyout.PlacementTarget?.Focus(NavigationMethod.Directional);
+        };
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -213,7 +222,8 @@ public partial class RibbonBar : UserControl, IDropTarget, IWeakEventSubscriber<
         if (slot == RibbonColourSlot.Border)
             picker.ValueChanged += (_, _) =>
             {
-                if (item.BorderWeight == RibbonBorderWeight.None && !item.BorderColor.IsDefault) item.BorderWeight = RibbonBorderWeight.Thin;
+                // The picker's own value: it says it changed before its binding has given the button the colour.
+                if (item.BorderWeight == RibbonBorderWeight.None && !picker.Value.IsDefault) item.BorderWeight = RibbonBorderWeight.Thin;
             };
 
         var caption = new TextBlock { Text = title, FontSize = 11, Margin = new Thickness(0, 0, 0, 6) };
@@ -239,7 +249,16 @@ public partial class RibbonBar : UserControl, IDropTarget, IWeakEventSubscriber<
         StyleFlyout.IsOpen = false;
         StyleFlyoutCard.Child = content;
         StyleFlyout.PlacementTarget = anchor;
-        Dispatcher.UIThread.Post(() => StyleFlyout.IsOpen = true, DispatcherPriority.Input);
+        Dispatcher.UIThread.Post(() =>
+        {
+            StyleFlyout.IsOpen = true;
+            // The keyboard goes with it: to the picker's first control, unless the picker takes it to one of its own.
+            StyleFlyoutCard.UpdateLayout();
+            if (!StyleFlyoutCard.IsKeyboardFocusWithin)
+                StyleFlyoutCard.GetVisualDescendants().OfType<InputElement>()
+                               .FirstOrDefault(control => control is { Focusable: true, IsTabStop: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true })
+                               ?.Focus(NavigationMethod.Directional);
+        }, DispatcherPriority.Input);
     }
 
     // ── Drops ─────────────────────────────────────────────────────────────

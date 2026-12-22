@@ -25,7 +25,7 @@ public class WorkspaceRibbonTests
     [CoversNode("ribbon-defaults")]
     public void NothingSaved_IsTheShippedButtons_AndAnEmptiedRibbon_GetsThemBack_ForEveryWindow()
     {
-        var ribbon  = new WorkspaceRibbon(_dir);
+        var ribbon  = new WorkspaceRibbon(() => _dir);
         var shipped = RibbonLayoutService.LoadDefaults().Select(entry => entry.Label).ToList();
         CollectionAssert.AreEqual(shipped, ribbon.Entries.Select(entry => entry.Label).ToList());
 
@@ -41,14 +41,14 @@ public class WorkspaceRibbonTests
     [CoversNode("ribbon-layout-sync")]
     public void AnEdit_IsSaved_AndHeardWithWhoMadeIt()
     {
-        var ribbon = new WorkspaceRibbon(_dir);
+        var ribbon = new WorkspaceRibbon(() => _dir);
         object? heardFrom = null;
         ribbon.Changed += by => heardFrom = by;
 
         ribbon.Save([Button("Notes", "Notes")], by: this);
 
         Assert.AreSame(this, heardFrom);
-        Assert.AreEqual("Notes", new WorkspaceRibbon(_dir).Entries.Single().Label, "read back from the workspace's folder");
+        Assert.AreEqual("Notes", new WorkspaceRibbon(() => _dir).Entries.Single().Label, "read back from the workspace's folder");
     }
 
     [TestMethod]
@@ -56,7 +56,7 @@ public class WorkspaceRibbonTests
     [CoversNode("ribbon-pin-dedup")]
     public void ATabIsPinnedWhereItWasDropped_AndPinnedAgain_IsRefusedWithItsPlace()
     {
-        var ribbon  = new WorkspaceRibbon(_dir);
+        var ribbon  = new WorkspaceRibbon(() => _dir);
         var runtime = TestRuntimes.Unstarted(new Workspace { Name = "W" });
         ribbon.Save([Button("A", "A"), Button("B", "B")], by: this);
         var tab = new Page { PageKind = "Test.Unpinnable", Title = "Report", Icon = "📄", PageParams = new() { ["Path"] = @"C:\r" } };

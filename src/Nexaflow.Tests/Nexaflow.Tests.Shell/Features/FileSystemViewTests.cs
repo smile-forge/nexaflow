@@ -211,6 +211,33 @@ public class FileSystemViewTests
         }
     });
 
+    [TestMethod]
+    [CoversNode("winfs-config-editors")]
+    public void TheExperienceTree_ShowsWhatItsModelSelects_AndTellsItWhatIsPicked() => HeadlessShell.Run(() =>
+    {
+        var view   = new FileMapEditorControl(new FileMapConfig());
+        var window = Show(view);
+        var tree   = Named<NexaTree>(view, "FileMap_Tree");
+        var model  = (FileMapEditorViewModel)tree.DataContext!;
+
+        // Levels added once the tree is up are drawn, open, under their parent.
+        var text = new ExperienceNode("text", "/journey-text");
+        var json = new ExperienceNode("json", "/journey-text/json");
+        text.Children.Add(json);
+        model.Roots[0].Children.Add(text);
+        Settle(window);
+        Assert.IsNotNull(tree.ItemOf(json));
+
+        model.SelectedNode = json;
+        Settle(window);
+        Assert.AreSame(tree.ItemOf(json)!.Row, tree.SelectedItem);
+
+        tree.SelectedItem = tree.ItemOf(text)!.Row;
+        Assert.AreSame(text, model.SelectedNode);
+        Assert.AreEqual("/journey-text", model.ExperienceId, "its rules are the ones shown");
+        window.Close();
+    });
+
     // ── The two lists ─────────────────────────────────────────────────────────
 
     [TestMethod]

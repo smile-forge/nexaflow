@@ -534,6 +534,11 @@ folder is held only by a live host. `TempHygieneRulesTests` (Architecture) fails
   when one fails. The app does the same for its own runs when started with `NEXAFLOW_AI_TRANSCRIPTS` naming a folder:
     one file a run, every message the model was sent and everything it wrote back, whole — what to read when a journey
     on the real models goes wrong.
+  - **Journeys on a scripted model** *(`Tests.UIJourneys`, `AssistantJourney`)* — what the assistant does through the UI, on
+    answers written in advance: the app's own OpenAI provider, its base URL pointed at a `ScriptedModelServer` the test
+    process runs. Only the model is not real, so the journey chooses what it says, which tool it calls and how long it goes
+    on answering, and reads back what the app sent it. They need no model, no key and no network, and run wherever a
+    journey does. A provider's own reading of the wire format is tested against the same server (`OpenAICompatibleServerTests`).
   - **Journeys on the app's own models** *(`Tests.UIJourneys`, `TestCategory("OwnedModel")`: `BackgroundTasksJourneyTests`,
     `VoiceConversationJourneyTests`, `MarkdownDocumentWorkJourneyTests`)* — the real app on Gemma 4 E4B and whatever else
     the journey's workspace assigns. The app is started on the test store, `NEXAFLOW_TEST_STORE`, as its `NEXAFLOW_AI_DIR`,
