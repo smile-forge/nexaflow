@@ -48,6 +48,9 @@ public sealed partial class BarReply : ObservableObject, IAIResponseHandler
     private TaskCompletionSource<bool>? _approval;
     private Page? _originTab;
 
+    /// <summary>What was sent to join the run under way and has not been taken up; the run takes it from a thread of its own.</summary>
+    private readonly List<string> _queued = [];
+
     /// <param name="ui">The thread the window runs on.</param>
     /// <param name="host">The window the bar is in.</param>
     public BarReply(IUiThread ui, IBarReplyHost host)
@@ -184,6 +187,30 @@ public sealed partial class BarReply : ObservableObject, IAIResponseHandler
     });
 
     public void ReportContextUse(int tokens, int window) => OnUi(() => ContextUse = new(tokens, window));
+
+    public void Enqueue(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        lock (_queued) _queued.Add(text);
+    }
+
+    /// <summary>What was sent meanwhile becomes part of what this answer is to.</summary>
+    public IReadOnlyList<string> TakeInterjections()
+    {
+        var taken = DrainQueue();
+        if (taken.Count > 0) OnUi(() => Request = string.Join("\n", taken.Prepend(Request)));
+        return taken;
+    }
+
+    public IReadOnlyList<string> DrainQueue()
+    {
+        lock (_queued)
+        {
+            IReadOnlyList<string> drained = [.. _queued];
+            _queued.Clear();
+            return drained;
+        }
+    }
 
     /// <summary>A request that ends without a reply — stopped, failed, or answered in the input box — leaves the bar's
     /// conversation as it was: its last reply back in the line, or the answer put away when it has none.</summary>

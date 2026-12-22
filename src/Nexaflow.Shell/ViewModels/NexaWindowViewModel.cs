@@ -283,14 +283,14 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ToggleVoiceCommand))]
-    [NotifyPropertyChangedFor(nameof(SendGlyph), nameof(SendTooltip), nameof(AiTakesInput))]
+    [NotifyPropertyChangedFor(nameof(SendGlyph), nameof(SendTooltip))]
     private bool _aiIsBusy;
 
     /// <summary>Whether the window's workspace is still connecting its AI — the window drew first — so the bar takes nothing yet.</summary>
     public bool AiStarting => CurrentRuntime.AwaitsProviders;
 
     /// <summary>Whether the bar takes what is typed: not while a request runs, nor while the AI is starting.</summary>
-    public bool AiTakesInput => !AiIsBusy && !AiStarting;
+    public bool AiTakesInput => !AiStarting && !AiInputIsAiTyping;
 
     /// <summary>What the empty bar says: what can be asked, or that the AI is starting.</summary>
     public string AiPlaceholder => Str.Get(AiStarting ? "Shell.AiBar.Status.Starting" : "Shell.AiBar.Placeholder");
@@ -319,7 +319,7 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
     [ObservableProperty] private bool    _voiceActive;
     [ObservableProperty] private string? _aiHandlerSymbol;
     [ObservableProperty] private bool    _aiIsListening;
-    [ObservableProperty] private bool    _aiInputIsAiTyping;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(AiTakesInput))] private bool _aiInputIsAiTyping;
 
     /// <summary>True while the mic is actively capturing — disables the input box.</summary>
     [ObservableProperty] private bool    _isRecording;
@@ -761,9 +761,9 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
         var activityManager = session.Activities;
         _activityManager = activityManager;
         _inbox           = session.Inbox;
-        // NB: AiIsBusy is NOT coupled to background activity — the AI bar locks only while an actual
-        // AI run is in flight (driven by SendAiMessage). Background tasks (NuGet checks, downloads,
-        // conversation analysis) report through the activity ticker without blocking AI input.
+        // NB: AiIsBusy says an AI run is in flight, never that background tasks (NuGet checks, downloads, conversation
+        // analysis) are: those report through the activity ticker. The bar takes input either way — what is sent during a
+        // run joins it.
         _currentRuntime = workspace;
         _runtimes       = session.Workspaces;
         WorkspaceTasks = new WorkspaceBackgroundTasks(activityManager, () => CurrentRuntime);
@@ -776,8 +776,8 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
         _requests = new AssistantRequests(() => CurrentRuntime.AiService, this);
         _requests.BusyChanged += (_, _) => AiIsBusy = _requests.IsBusy;
         _requests.Failed      += ex => ShowError(Str.Get("Shell.Errors.Ai"), ex.Message);
-        // The user cancelled what they sent: it goes back in the bar to be changed and sent again.
-        _requests.Cancelled   += text => AiInputText = text;
+        // What nothing came of goes back in the bar to be changed and sent again, ahead of anything typed there since.
+        _requests.WordsHandedBack += text => AiInputText = string.IsNullOrWhiteSpace(AiInputText) ? text : text + "\n" + AiInputText;
         _preview = new TypedQueryPreview(new AvaloniaUiThread(_ui), () => CurrentRuntime.AiService, () => ActivePageViewModel);
         _preview.Changed += (_, _) =>
         {
@@ -1445,7 +1445,7 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
             if (p.CanPreview(pageVm)) p.OnInputChanged(text, pageVm);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]   // sent again while a run is under way, the words join it
     private async Task SendAiMessage()
     {
         var text = AiInputText.Trim();
@@ -1478,7 +1478,8 @@ public partial class NexaWindowViewModel : ObservableObject, IWindowHost, IHelpP
     private async Task AnimatePrefillAsync(string prefill)
     {
         AiInputIsAiTyping = true;
-        AiInputText       = string.Empty;
+        // Under what the user typed meanwhile, never over it.
+        AiInputText       = string.IsNullOrWhiteSpace(AiInputText) ? string.Empty : AiInputText + "\n";
 
         foreach (char c in prefill)
         {
