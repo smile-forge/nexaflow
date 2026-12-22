@@ -22,6 +22,9 @@ internal sealed class DocxPage(DocxSection section, int sectionIndex, int number
 
     public double Height => DocxUnits.Dip(Section.Height);
 
+    /// <summary>How much room it takes among the pages: whole pixels, so every page starts on one and its lines are drawn where they were laid.</summary>
+    public double Stacked => Math.Ceiling(Height);
+
     /// <summary>What its body holds: each tree or table's row, and where it is put down on the page.</summary>
     public List<DocxPlaced> Body { get; } = [];
 

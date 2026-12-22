@@ -1,4 +1,6 @@
 using Nexaflow.Markdown.Docx;
+using Nexaflow.Fonts;
+using Nexaflow.Markdown.Layout.Maths;
 
 namespace Nexaflow.Markdown.Layout.Docx;
 
@@ -142,6 +144,21 @@ internal sealed class DocxTypesetting(ILayoutMedium medium, DocxFacts facts)
         var lowered = new DocxType(type.Face, DocxUnits.Dip(points), type.Lift, type.Rgb, type.Ink, type.Wash, type.Look);
         _smallCapitals[type] = lowered;
         return lowered;
+    }
+
+    private readonly Dictionary<LayoutFace, double> _gaps = [];
+
+    /// <summary>
+    /// The gap <paramref name="face"/> asks for between its lines, in ems, as its own tables say — nought where the medium does not hand them over.
+    /// The medium stands a line with half of it above the words and half below; Word stands all of it above.
+    /// </summary>
+    public double LineGap(LayoutFace face)
+    {
+        if (_gaps.TryGetValue(face, out var known)) return known;
+
+        var gap = medium is ILayoutFontTables tables
+            && FontLineMetrics.Read(tables.Table(face, "head").Span, tables.Table(face, "hhea").Span, tables.Table(face, "OS/2").Span) is { } line ? line.Gap : 0;
+        return _gaps[face] = gap;
     }
 
     /// <summary>The reader's own text colour on <paramref name="behind"/>: black, or white on what is dark — as Word draws <c>auto</c>.</summary>

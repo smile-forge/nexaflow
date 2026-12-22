@@ -148,6 +148,33 @@ public class DocxKeptStagesTests
     }
 
     [TestMethod]
+    public void ABorderWrittenInACell_SettlesTheEdgesOfTheRowBelow_AsFromNothing()
+    {
+        var memory = new StageMemory();
+        var parse = DocxParser.Parsing();
+        var rows = string.Concat(Enumerable.Range(0, 4).Select(row => $"<w:tr><w:tc><w:tcPr><w:tcW w:w=\"2000\"/></w:tcPr><w:p><w:r><w:t>Row{row}</w:t></w:r></w:p></w:tc></w:tr>"));
+        var text = Package($"<w:tbl><w:tblPr><w:tblBorders><w:insideH w:val=\"single\" w:sz=\"4\"/></w:tblBorders></w:tblPr>{rows}</w:tbl>");
+        var plain = "<w:tcPr><w:tcW w:w=\"2000\"/></w:tcPr><w:p><w:r><w:t>Row1<";
+        var bordered = "<w:tcPr><w:tcW w:w=\"2000\"/><w:tcBorders><w:bottom w:val=\"single\" w:sz=\"24\"/></w:tcBorders></w:tcPr><w:p><w:r><w:t>Row1<";
+
+        Told(parse(text), memory);
+        foreach (var (what, change, rule) in new (string What, Func<string, string> Change, double Rule)[]
+                 {
+                     ("a letter typed", now => now.Replace("Row3", "Row3s"), 0.5),
+                     ("a border written under a cell", now => now.Replace(plain, bordered), 3),
+                     ("a letter typed in the cell bordered", now => now.Replace("Row1", "Row1s"), 3),
+                     ("the border taken out again", now => now.Replace(bordered.Replace("Row1", "Row1s"), plain.Replace("Row1", "Row1s")), 0.5),
+                 })
+        {
+            text = change(text);
+            var kept = Told(parse(text), memory).Tree;
+
+            Assert.AreEqual(rule, kept.SelfAndDescendants().OfType<DocxRow>().ElementAt(2).Rule, $"{what}: the rule along the top of the row below");
+            CollectionAssert.AreEqual(WorkedOut(Worked(DocxParser.Parse(text), null)), WorkedOut(kept), $"{what}: everything worked out as from nothing");
+        }
+    }
+
+    [TestMethod]
     public void AnItemAfterAChangeToTheCounts_IsCountedAgain()
     {
         var memory = new StageMemory();

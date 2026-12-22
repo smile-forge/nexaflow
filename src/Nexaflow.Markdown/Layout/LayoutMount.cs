@@ -73,6 +73,13 @@ public sealed class LayoutMount
         _moved = ReferenceEquals(drawnFrom, now) ? null : new MovedParts(drawnFrom, now);
     }
 
+    /// <summary><paramref name="tree"/> put down for <paramref name="mount"/>'s, naming parts of what that was laid from: each found as <paramref name="mount"/> finds it.</summary>
+    public LayoutMount(LayoutMount mount, LayoutTree tree) : this(tree)
+    {
+        this.Shift = mount.Shift;
+        _inner = mount;
+    }
+
     /// <summary>The mount this one puts down again further along, which finds each part first — or null where this is the first.</summary>
     private readonly LayoutMount? _inner;
 

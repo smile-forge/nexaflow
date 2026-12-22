@@ -141,6 +141,30 @@ internal sealed record DocxBorder(string Style, double Width, DocxColor? Color, 
 
     /// <summary>Whether it draws nothing.</summary>
     public bool IsNone => Style is "none" or "nil";
+
+    /// <summary>
+    /// The rules it draws side by side with the gaps between them, each as thick as this says in points, the first rule at the top or the left. A style's
+    /// thick rule, or its gap, is as wide as the border says it is, and the rest as wide as the style has them.
+    /// </summary>
+    public IReadOnlyList<double> Bands => Style switch
+    {
+        "none" or "nil" => [],
+        "double" => [Width, Width, Width],
+        "triple" => [Width, Width, Width, Width, Width],
+        "thinThickSmallGap" => [Width, 0.75, 0.75],
+        "thickThinSmallGap" => [0.75, 0.75, Width],
+        "thinThickThinSmallGap" => [0.75, 0.75, Width, 0.75, 0.75],
+        "thinThickMediumGap" => [Width, Width / 2, Width / 2],
+        "thickThinMediumGap" => [Width / 2, Width / 2, Width],
+        "thinThickThinMediumGap" => [Width / 2, Width / 2, Width, Width / 2, Width / 2],
+        "thinThickLargeGap" => [1.5, Width, 0.75],
+        "thickThinLargeGap" => [0.75, Width, 1.5],
+        "thinThickThinLargeGap" => [0.75, Width, 1.5, Width, 0.75],
+        _ => [Width],
+    };
+
+    /// <summary>How thick it is altogether, in points.</summary>
+    public double Across => this.Bands.Sum();
 }
 
 /// <summary>Shading behind a run, a paragraph or a cell: a pattern of a colour over a fill.</summary>

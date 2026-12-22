@@ -50,7 +50,14 @@ internal sealed class DocxFraming(DocxTypesetting types, DocxBlockLaying blocks)
 
         var box = new LayoutRect(x, y, room, height);
         var placed = new List<(LayoutMount Line, int Paragraph, LayoutPoint At)>(lines.Count);
-        foreach (var (line, paragraph, top) in lines) placed.Add((line, paragraph, new LayoutPoint(x, y + top)));
+        for (var at = 0; at < lines.Count; at++)
+        {
+            var (line, paragraph, top, place) = lines[at];
+            var first = at == 0 || lines[at - 1].Paragraph != paragraph;
+            var last = at + 1 == lines.Count || lines[at + 1].Paragraph != paragraph;
+            var stood = (place with { Top = y + place.Top }).Stood(line.Tree, y + top, line.Tree.Piece(0).Box.Height, first, last);
+            placed.Add((line, paragraph, new LayoutPoint(x, stood)));
+        }
 
         var (across, down) = (DocxUnits.Dip(frame.HorizontalSpace ?? 0), DocxUnits.Dip(frame.VerticalSpace ?? 0));
         var wrap = frame.TextRound is "none" or "notBeside" ? "topAndBottom" : "square";
@@ -75,7 +82,7 @@ internal sealed class DocxFraming(DocxTypesetting types, DocxBlockLaying blocks)
         var y = top + baseline + ((dropped - 1) * lineHeight) - capBaseline;
 
         var placed = new List<(LayoutMount Line, int Paragraph, LayoutPoint At)>(lines.Count);
-        foreach (var (line, paragraph, lineTop) in lines) placed.Add((line, paragraph, new LayoutPoint(x, y + lineTop)));
+        foreach (var (line, paragraph, lineTop, _) in lines) placed.Add((line, paragraph, new LayoutPoint(x, y + lineTop)));
 
         var box = new LayoutRect(x, top, width, dropped * lineHeight);
         var keepOff = frame.DropCap == "margin" ? null : new DocxKeepOff(box, "square", "right", (0, 0, 0, space), null);
@@ -128,17 +135,20 @@ internal sealed class DocxFraming(DocxTypesetting types, DocxBlockLaying blocks)
     /// <paramref name="run"/>'s paragraphs set <paramref name="width"/> wide one under another, with the space each says above and below it — each line,
     /// the paragraph it is of and where it stands down the frame — and how tall they come to; null where one cannot be set.
     /// </summary>
-    private (List<(LayoutMount Line, int Paragraph, double Top)> Lines, double Height)? Set(IReadOnlyList<ContentPart> run, string inPart, double width)
+    private (List<(LayoutMount Line, int Paragraph, double Top, DocxParagraphPlace Place)> Lines, double Height)? Set(IReadOnlyList<ContentPart> run, string inPart, double width)
     {
-        var lines = new List<(LayoutMount Line, int Paragraph, double Top)>();
+        var lines = new List<(LayoutMount Line, int Paragraph, double Top, DocxParagraphPlace Place)>();
         var y = 0.0;
         for (var at = 0; at < run.Count; at++)
         {
             if (run[at].Node is not DocxParagraph paragraph || blocks.LinesAround(run[at], inPart, width, null, default) is not { } set) return null;
 
-            y += DocxPaging.Before(paragraph, at > 0 ? run[at - 1].Node as DocxParagraph : null, first: at == 0);
-            foreach (var (line, top, _, _) in set.Lines) lines.Add((line, at, y + top));
-            y += set.Lines.Sum(line => line.Height) + DocxPaging.After(paragraph, at + 1 < run.Count ? run[at + 1].Node as DocxParagraph : null);
+            var before = DocxPaging.Before(paragraph, at > 0 ? run[at - 1].Node as DocxParagraph : null, first: at == 0, types.Facts.Settings);
+            var after = DocxPaging.After(paragraph, at + 1 < run.Count ? run[at + 1].Node as DocxParagraph : null);
+            var place = new DocxParagraphPlace(y, before, after);
+            y += before;
+            foreach (var (line, top, _, _) in set.Lines) lines.Add((line, at, y + top, place));
+            y += set.Lines.Sum(line => line.Height) + after;
         }
 
         return (lines, y);

@@ -76,29 +76,40 @@ internal sealed class DocxTable : DocxElement
         new DocxTable(new DocxElement(shape, Space, Local, Attributes, Ignored), Look, Grid, HeaderRows);
 }
 
-/// <summary>A table's row (<c>w:tr</c>): what it is set in, and which row of its table it is.</summary>
+/// <summary>
+/// A table's row (<c>w:tr</c>): what it is set in, which row of its table it is, and how thick the rules along its top and under it are, in points —
+/// under the last alone, every other's foot being the next one's top.
+/// </summary>
 internal sealed class DocxRow : DocxElement
 {
-    public DocxRow(DocxElement element, DocxRowLook look, int index) : base(element)
+    public DocxRow(DocxElement element, DocxRowLook look, int index, double rule = 0, double under = 0) : base(element)
     {
         Look = look;
         Index = index;
+        Rule = rule;
+        Under = under;
     }
 
     public DocxRowLook Look { get; }
 
     public int Index { get; }
 
-    protected override ContentNode Reshaped(ContentNode shape) => new DocxRow(new DocxElement(shape, Space, Local, Attributes, Ignored), Look, Index);
+    /// <summary>How thick the thickest border its cells draw along their tops is (<see cref="DocxTableEdges.Rule"/>), in points.</summary>
+    public double Rule { get; }
+
+    /// <summary>How thick the thickest border along the table's foot is (<see cref="DocxTableEdges.Under"/>), in points: none but under the last row.</summary>
+    public double Under { get; }
+
+    protected override ContentNode Reshaped(ContentNode shape) => new DocxRow(new DocxElement(shape, Space, Local, Attributes, Ignored), Look, Index, Rule, Under);
 }
 
 /// <summary>
 /// A table's cell (<c>w:tc</c>): what it is set in — its table's style for where it stands, under its own — the grid column it starts in
-/// and how many it spans, and how many rows it reaches down where it starts a merge; none where a cell above is merged over it.
+/// and how many it spans, how many rows it reaches down where it starts a merge; none where a cell above is merged over it — and the borders it draws.
 /// </summary>
 internal sealed class DocxCell : DocxElement
 {
-    public DocxCell(DocxElement element, DocxCellLook look, DocxTableLook table, int row, int column, int span, int down) : base(element)
+    public DocxCell(DocxElement element, DocxCellLook look, DocxTableLook table, int row, int column, int span, int down, DocxCellEdges? edges = null) : base(element)
     {
         Look = look;
         Table = table;
@@ -106,6 +117,7 @@ internal sealed class DocxCell : DocxElement
         Column = column;
         Span = span;
         Down = down;
+        Edges = edges ?? DocxCellEdges.None;
     }
 
     public DocxCellLook Look { get; }
@@ -122,8 +134,14 @@ internal sealed class DocxCell : DocxElement
     /// <summary>How many rows it reaches down: one for a cell merged with none, more where it starts a merge, none where it is merged into the one above.</summary>
     public int Down { get; }
 
+    /// <summary>The borders it draws, settled with the cells round it (<see cref="DocxTableEdges"/>).</summary>
+    public DocxCellEdges Edges { get; }
+
+    /// <summary>The same cell, drawing <paramref name="edges"/>.</summary>
+    public DocxCell Edged(DocxCellEdges edges) => new(this, Look, Table, Row, Column, Span, Down, edges);
+
     protected override ContentNode Reshaped(ContentNode shape) =>
-        new DocxCell(new DocxElement(shape, Space, Local, Attributes, Ignored), Look, Table, Row, Column, Span, Down);
+        new DocxCell(new DocxElement(shape, Space, Local, Attributes, Ignored), Look, Table, Row, Column, Span, Down, Edges);
 }
 
 /// <summary>A section's properties (<c>w:sectPr</c>), read.</summary>
@@ -339,8 +357,36 @@ internal sealed class DocxFormatting(StageMemory? memory = null) : IAstStage
             place.Memory?.Keep(typeof(RowAs), rows[r], new RowAs(stands, countedBefore, place.Counters.Snapshot(), made[rows[r]]));
         }
 
+        // Which border each edge its cells share is drawn with turns on the cells either side of it, so it is settled once every row is formatted.
+        var formatted = rows.Select(row => (DocxRow)made[row]).ToList();
+        var held = formatted.Select(row => Cells(row).OfType<DocxCell>().ToList()).ToList();
+        var edges = DocxTableEdges.Of(held);
+        for (var r = 0; r < rows.Count; r++)
+            made[rows[r]] = Edged(formatted[r], held[r], edges[r], r == rows.Count - 1 ? DocxTableEdges.Under(held, edges) : 0, place.Memory);
+
         return new DocxTable((DocxElement)Replaced(table, made), look, grid, headerRows);
     }
+
+    /// <summary>
+    /// <paramref name="row"/> as formatted, its <paramref name="cells"/> drawing <paramref name="edges"/>, one to each, and a rule <paramref name="under"/>
+    /// points thick under it — kept by the row, so one whose edges come out as they did is the row it was, whatever changed in the rows round it.
+    /// </summary>
+    private static DocxRow Edged(DocxRow row, List<DocxCell> cells, DocxCellEdges[] edges, double under, StageMemory? memory)
+    {
+        if (memory?.Recalled<RowEdged>(typeof(RowEdged), row) is { } kept && kept.Made.Under == under && kept.Edges.AsSpan().SequenceEqual(edges)) return kept.Made;
+
+        var drawing = new Dictionary<DocxElement, ContentNode>(ReferenceEqualityComparer.Instance);
+        for (var at = 0; at < cells.Count; at++)
+            if (!edges[at].Equals(cells[at].Edges)) drawing[cells[at]] = cells[at].Edged(edges[at]);
+
+        var rule = DocxTableEdges.Rule(edges);
+        var made = drawing.Count == 0 && rule == row.Rule && under == row.Under ? row : new DocxRow((DocxElement)Replaced(row, drawing), row.Look, row.Index, rule, under);
+        memory?.Keep(typeof(RowEdged), row, new RowEdged(edges, made));
+        return made;
+    }
+
+    /// <summary>A formatted row with its cells' edges settled, and the edges.</summary>
+    private sealed record RowEdged(DocxCellEdges[] Edges, DocxRow Made);
 
     /// <summary>How a table is set, from what it says of itself and the document's styles: what every row and cell of it is formatted by.</summary>
     private sealed record TableSet(string? Style, DocxTableLook? Direct, DocxTableLook Look, DocxStyleCondition Whole, DocxTableConditions Conditions);
@@ -367,19 +413,24 @@ internal sealed class DocxFormatting(StageMemory? memory = null) : IAstStage
     {
         var styles = place.Facts.Styles;
         var look = set.Look;
+
+        // A row may set its cells otherwise than its table sets them (w:tblPrEx): its borders, its cells' margins and shade, which conditions it takes.
+        var otherwise = DocxTableLook.Of(row.Child(DocxSpaces.W, "tblPrEx"));
+        var direct = otherwise?.Over(set.Direct) ?? set.Direct;
+        var conditions = otherwise?.Conditions ?? set.Conditions;
         DocxRowLook? rowLook = null;
         var rowCells = new Dictionary<DocxElement, ContentNode>(ReferenceEqualityComparer.Instance);
 
         for (var c = 0; c < cells.Count; c++)
         {
             var cell = cells[c];
-            var condition = styles.TableCell(set.Style, set.Conditions, stands.Row, c, stands.Rows, cells.Count, look.RowBand ?? 1, look.ColumnBand ?? 1, stands.HeaderRows);
+            var condition = styles.TableCell(set.Style, conditions, stands.Row, c, stands.Rows, cells.Count, look.RowBand ?? 1, look.ColumnBand ?? 1, stands.HeaderRows);
             rowLook ??= condition.Row;
 
             var cellLook = DocxCellLook.Of(cell.Child(DocxSpaces.W, "tcPr"))?.Over(condition.Cell) ?? condition.Cell ?? new DocxCellLook();
-            var cellTable = (set.Direct?.Over(condition.Table?.Over(set.Whole.Table)) ?? condition.Table?.Over(set.Whole.Table) ?? look) with
+            var cellTable = (direct?.Over(condition.Table?.Over(set.Whole.Table)) ?? condition.Table?.Over(set.Whole.Table) ?? look) with
             {
-                Conditions = set.Conditions,
+                Conditions = conditions,
             };
 
             // The column it starts at, how many it spans, and how many rows it reaches down: three to a cell, as the grid places them.
@@ -404,7 +455,7 @@ internal sealed class DocxFormatting(StageMemory? memory = null) : IAstStage
         if (place.Memory is not { } memory || made is not DocxTable formatted) return null;
 
         TableSet? set = null;
-        var children = SyntaxChange.Followed(table.Children, was.Children, made.Children, within, (_, child, before, _, inside) =>
+        var children = SyntaxChange.Followed(table.Children, was.Children, made.Children, within, (_, child, before, beforeMade, inside) =>
         {
             // What follows a row written in stands for what it was: its own characters, moved along, are what they were.
             if (inside is null) return child.Kind == DocxKinds.Element ? null : child;
@@ -419,8 +470,15 @@ internal sealed class DocxFormatting(StageMemory? memory = null) : IAstStage
             var again = FormattedRow(row, cells, kept.Stands, set ??= SetOf(table, place), place);
             if (!place.Counters.Stands(kept.After)) return null;
 
+            // Its cells bordered as they were, every edge they share with the rows round it is settled as it was.
+            if (beforeMade is not DocxRow drawn) return null;
+            var (held, then) = (Cells(again).OfType<DocxCell>().ToList(), Cells(drawn).OfType<DocxCell>().ToList());
+            if (held.Count != then.Count) return null;
+            for (var at = 0; at < held.Count; at++)
+                if (!Equals(held[at].Look.Borders, then[at].Look.Borders) || !Equals(held[at].Table, then[at].Table)) return null;
+
             memory.Keep(typeof(RowAs), row, new RowAs(kept.Stands, kept.Before, kept.After, again));
-            return again;
+            return Edged(again, held, [.. then.Select(cell => cell.Edges)], drawn.Under, memory);
         });
 
         return children is { } followedParts ? formatted.With(followedParts) : null;

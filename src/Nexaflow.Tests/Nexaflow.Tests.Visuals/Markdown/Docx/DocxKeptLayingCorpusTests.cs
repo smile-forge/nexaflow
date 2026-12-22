@@ -62,7 +62,7 @@ public class DocxKeptLayingCorpusTests
             for (var letter = 0; letter < 3; letter++) state = state.MoveCaretTo(at + letter).OnceWritten(w => w.Writing("x"));
             Same(engine, state, $"{name}: three letters typed {what}");
 
-            state = state.Select(at, at + 3).OnceWritten(w => w.Writing(string.Empty));
+            state = state.Select(at, 3).OnceWritten(w => w.Writing(string.Empty));
             Same(engine, state, $"{name}: the letters taken back {what}");
         }
     }

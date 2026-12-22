@@ -80,12 +80,21 @@ public class DocxFloatingTablesTests
         var (pages, cells, _, words) = Laid(Body(table + Paragraph(Long)));
 
         var cell = cells.Aggregate(LayoutRect.Union);
-        Assert.AreEqual(2 * InchDip, cell.X - pages[0].X, 1, "two inches in from the page's edge");
+        Assert.AreEqual((2 * InchDip) - 7.2, cell.X - pages[0].X, 0.5, "its words two inches in from the page's edge, and the margin beside them hanging before that");
         Assert.AreEqual(2 * InchDip, cell.Y - pages[0].Y, 1, "and two down from its top");
 
         var round = words.Where(word => !word.Words.StartsWith("floated", StringComparison.Ordinal)).ToList();
         Assert.IsFalse(round.Any(word => Over(word.Box, cell)), "no word of the text after it stands over it");
         Assert.IsTrue(round.Any(word => word.Box.Y > cell.Y && word.Box.Bottom < cell.Bottom), "the text goes on beside it, not only under it");
+    });
+
+    [TestMethod]
+    public void AFloatingTablesIndent_IsCountedFromWhereItIsOffsetTo() => UiThread.Run(() =>
+    {
+        double Across(string more) =>
+            Laid(Body(Floating($"w:horzAnchor=\"margin\" w:vertAnchor=\"text\" w:tblpX=\"0\" w:tblpY=\"200\"", 2 * Inch, more, Words("floated")) + Paragraph("after"))).Cells.Single().X;
+
+        Assert.AreEqual(InchDip / 2, Across($"<w:tblInd w:w=\"{Inch / 2}\" w:type=\"dxa\"/>") - Across(string.Empty), 0.5);
     });
 
     [TestMethod]

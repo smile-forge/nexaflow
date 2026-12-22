@@ -1432,7 +1432,8 @@ document's body is read whole.
 What an element means is the stages': `DocxNaming` names each by its vocabulary, takes the branch of each choice the markup
 offers (`mc:AlternateContent`) that this reader understands and passes the others over; `DocxReadPackage` reads what the
 whole package says (relationships, styles, numbering, the theme, the settings); `DocxFormatting` works out every run's and
-paragraph's look from its own properties and the styles under them; `DocxFields` what each field shows; `DocxMath` each
+paragraph's look from its own properties and the styles under them, and settles which border each edge two cells share is drawn with, and by which
+of them (`DocxTableEdges`), so a row knows before it is laid how thick the rule along its top is; `DocxFields` what each field shows; `DocxMath` each
 formula, into the formula layout every language sets formulas with; `DocxDrawings` what each drawing draws — DrawingML, or
 VML read into the same model (`VmlReader`), a VML shape's geometry worked out from the path and formulas Word writes for its
 shape type (`VmlGeometry`); and `DocxDiagrams` each SmartArt diagram, laid out from its data and its layout definition. A
@@ -1477,6 +1478,33 @@ A list's label looks as its paragraph's mark does, with its level's own look lai
 raises its line by how far it reaches above the baseline, never by how far it hangs below — Word's lines are as deep as their text — and a
 label drawing nothing raises nothing. Small capitals draw a letter written in lower case as a capital four fifths as large, to the half
 point (`DocxTypesetting.SmallCapital`). Both were measured from Word's own pages.
+
+A line falls where the lines above it leave it, to any fraction of a pixel, and is drawn on whole pixels — which ones is Word's rule, read off
+its window. `DocxStanding` says how a line's baseline stands in it: the reach above the baseline, the reach below and the spacing under the
+words are each rounded on their own, the baseline stands what is below it up from the line's rounded foot, and no higher than the words need
+nor more than a pixel lower. A face's line gap is all above its letters (`DocxTypesetting.LineGap`); a line of an exact height has its
+baseline four fifths of the way down. `DocxParagraphPlace` says where a paragraph's lines go: its room starts on a whole pixel and its
+lines are counted from there, with the space before it part of its first line and the space after it part of its last. A drawing placed
+against a paragraph stands from above the space before it. Fitted round what floats, a paragraph's first line has that space with it — it needs
+room for both, and moved down past a float it stands the space below its foot — and what a line only anchors adds no height to it. Paging goes on measuring
+exact places, so only what is drawn is rounded. Between two paragraphs stands the larger of the one's space after and the other's before —
+both, where the document's settings say `w:doNotUseHTMLParagraphAutoSpacing`. A break ending a paragraph's words leaves its mark on a line of
+its own after them.
+
+A table's row is laid before it is known where on the page it falls, and drawn once it is: what its cells hold is laid once and kept, and only
+where the lines and rules stand is worked out for the part of a pixel the row starts at (`DocxRowLaid.Drawing`, `DocxRowDrawer`). A row is as tall as
+what it holds, or the height it asks for at least between its cells' margins, and the rule along its top besides; a height it asks for exactly takes
+margins and rule in, and the last row has the rule along the table's foot too. A row may set its cells' borders, margins and shade otherwise than its
+table does (`w:tblPrEx`). Its rules are drawn in whole pixels, never fewer than one, and its cells' paragraphs are counted from
+the pixel its top rule starts on. A rule down an edge has half of it, and the pixel over, before the edge. In a document set for a version before 2013
+the margins of a table's first and last cells hang outside the text, so it starts that much sooner and has that much more room; set for a later one it
+starts half its border in. A table standing in a cell, set against the right or the centre, or floating where an alignment puts it, does not hang.
+
+What follows a right, centre or decimal tab is set against its stop as soon as the next tab, the line's next stretch of room or its end is come
+to, so each tab starts from where the words before it really end, and a word is too long for the line only where it would be once set. What is
+centred too near the line's end is moved back until it ends there. A position tab (`w:ptab`) reaches its place between the margins, or the indents
+where it says so, whatever stops the paragraph has, and adds no height to its line. A row exactly so tall and a text box its words do not grow
+show what stands within them and cut the rest.
 
 A document is written in its body or in its pages' headers and footers, as Word's is (`DocxModes`): the pages put whichever is not written in
 down half as strong and fenced off (`DocxPieceKinds.Faint`) — its headers, footers and what floats in them, or its body with its notes, line
