@@ -148,6 +148,32 @@
                             <TextBlock Classes="nothing" Text="{loc:Str Projects.Overview.NothingWaiting}" IsVisible="{Binding HasNothingWaiting}"/>
                             <ItemsControl ItemsSource="{Binding Waiting}" ItemTemplate="{StaticResource OverviewItemRow}"/>
 
+                            <!-- Decided in a conversation: the project's to keep, if the person says so -->
+                            <StackPanel IsVisible="{Binding HasSuggestions}">
+                                <TextBlock Classes="section" Margin="0,18,0,5" Text="{loc:Str Projects.Overview.Suggestions}"/>
+                                <ItemsControl ItemsSource="{Binding Suggestions}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="model:SuggestedDecision">
+                                            <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,0,6">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Decision}" FontSize="12" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding Conversation.Title}" FontSize="10" Margin="0,3,0,6" TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource TextMutedBrush}"/>
+                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                        <Button Classes="lead" Padding="10,4" Content="{loc:Str Projects.Overview.Keep}"
+                                                                Command="{Binding $parent[ItemsControl].((vm:ProjectOverviewViewModel)DataContext).KeepSuggestionCommand}"
+                                                                CommandParameter="{Binding}" AutomationProperties.AutomationId="Projects_Overview_KeepSuggestion"/>
+                                                        <Button Classes="ghost" Padding="10,4" Content="{loc:Str Projects.Overview.Dismiss}"
+                                                                Command="{Binding $parent[ItemsControl].((vm:ProjectOverviewViewModel)DataContext).DismissSuggestionCommand}"
+                                                                CommandParameter="{Binding}" AutomationProperties.AutomationId="Projects_Overview_DismissSuggestion"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
                             <TextBlock Classes="section" Margin="0,18,0,5" Text="{loc:Str Projects.Overview.Conversations}"/>
                             <TextBlock Classes="nothing" Text="{loc:Str Projects.Overview.NoConversations}" IsVisible="{Binding HasNoConversations}"/>
                             <ItemsControl ItemsSource="{Binding Conversations}">
@@ -456,6 +482,125 @@
                                             </StackPanel>
                                         </Button>
                                     </WrapPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Panel>
+                </Grid>
+            </TabItem>
+
+            <!-- ══ Memory ══ -->
+            <TabItem Classes="themed" Header="{loc:Str Projects.Detail.Tab.Memory}" AutomationProperties.AutomationId="Projects_Tab_Memory">
+                <Grid IsEnabled="{Binding IsEditable}" ColumnDefinitions="*,5,*">
+                    <!-- The notes, by group and topic -->
+                    <DockPanel DataContext="{Binding Memory}" x:DataType="vm:ProjectMemoryViewModel">
+                        <Grid DockPanel.Dock="Top" Margin="16,14,16,8" ColumnDefinitions="*,Auto">
+                            <ComboBox HorizontalAlignment="Left" MinWidth="170" FontSize="12" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter, Mode=TwoWay}"
+                                      AutomationProperties.Name="{loc:Str Projects.Memory.Show}" AutomationProperties.AutomationId="Projects_Memory_Filter">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:NoteFilter">
+                                        <TextBlock Text="{Binding Title}" FontSize="12"/>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <Button Grid.Column="1" Classes="lead" Padding="12,7" Content="{loc:Str Projects.Memory.New}" Command="{Binding NewNoteCommand}"
+                                    AutomationProperties.AutomationId="Projects_Memory_New"/>
+                        </Grid>
+                        <TextBlock DockPanel.Dock="Top" Margin="16,0,16,8" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource DangerBrush}"
+                                   Text="{Binding UnreadableText}" IsVisible="{Binding UnreadableText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        <Panel>
+                            <TextBlock Classes="nothing" Margin="20,8" Text="{loc:Str Projects.Memory.Empty}" IsVisible="{Binding IsEmpty}"/>
+                            <ListBox Classes="rows" Margin="12,0" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected, Mode=TwoWay}"
+                                     AutomationProperties.AutomationId="Projects_Memory_List">
+                                <ListBox.Styles>
+                                    <Style Selector="ListBoxItem" x:DataType="vm:ProjectNoteViewModel">
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+                                    </Style>
+                                </ListBox.Styles>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ProjectNoteViewModel">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Classes="itemTitle" Classes.cancelled="{Binding IsReplaced}" Text="{Binding Title}" FontSize="13"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text=" •" FontSize="13" Foreground="{DynamicResource AccentBrush}" IsVisible="{Binding HasUnsavedChanges}"
+                                                           ToolTip.Tip="{loc:Str Projects.Detail.UnsavedTip}"/>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding RowNote}" FontSize="10" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Panel>
+                    </DockPanel>
+
+                    <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"/>
+
+                    <!-- The selected note's editor -->
+                    <Panel Grid.Column="2" Background="{DynamicResource SurfaceBrush}" DataContext="{Binding Memory}" x:DataType="vm:ProjectMemoryViewModel">
+                        <TextBlock Classes="nothing" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" Text="{loc:Str Projects.Memory.Select}"
+                                   IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNull}}"/>
+                        <DockPanel x:Name="NoteEditor" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16,10">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Button Classes="lead" HorizontalAlignment="Left" Content="{loc:Str Projects.Detail.Save}" Command="{Binding SaveNoteCommand}"
+                                            AutomationProperties.AutomationId="Projects_Memory_Save"/>
+                                    <Button Grid.Column="1" Classes="danger" Content="{loc:Str Projects.Detail.Delete}" Command="{Binding DeleteNoteCommand}"
+                                            AutomationProperties.AutomationId="Projects_Memory_Delete"/>
+                                </Grid>
+                            </Border>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel Margin="16,14,16,8">
+                                    <StackPanel DataContext="{Binding Selected}" x:DataType="vm:ProjectNoteViewModel">
+                                        <TextBlock Classes="section" Text="{loc:Str Projects.Detail.ItemTitle}"/>
+                                        <TextBox Text="{Binding Title}" AutomationProperties.Name="{loc:Str Projects.Detail.ItemTitle}"
+                                                 AutomationProperties.AutomationId="Projects_Memory_Title"/>
+                                        <Grid ColumnDefinitions="Auto,*" Margin="0,12,0,12">
+                                            <StackPanel Margin="0,0,12,0">
+                                                <TextBlock Classes="section" Text="{loc:Str Projects.Memory.Group}"/>
+                                                <ComboBox MinWidth="150" FontSize="12"
+                                                          ItemsSource="{Binding #NoteEditor.((vm:ProjectMemoryViewModel)DataContext).Groups}"
+                                                          SelectedItem="{Binding Group, Mode=TwoWay}" AutomationProperties.Name="{loc:Str Projects.Memory.Group}"
+                                                          AutomationProperties.AutomationId="Projects_Memory_Group">
+                                                    <ComboBox.ItemTemplate>
+                                                        <DataTemplate x:DataType="model:NoteGroup">
+                                                            <TextBlock Text="{Binding Converter={x:Static pv:ProjectConverters.GroupWord}}" FontSize="12"/>
+                                                        </DataTemplate>
+                                                    </ComboBox.ItemTemplate>
+                                                </ComboBox>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Classes="section" Text="{loc:Str Projects.Memory.Topic}"/>
+                                                <TextBox Text="{Binding Topic}" AutomationProperties.Name="{loc:Str Projects.Memory.Topic}"
+                                                         AutomationProperties.AutomationId="Projects_Memory_Topic"/>
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock Classes="section" Text="{loc:Str Projects.Memory.Note}"/>
+                                        <Border Classes="editorFrame">
+                                            <md:NexaTextSurface IsReadOnly="False" Document="{Binding TextDocument}" WrittenIn="markdown"/>
+                                        </Border>
+                                    </StackPanel>
+
+                                    <!-- What it is linked to -->
+                                    <StackPanel Margin="0,14,0,0" IsVisible="{Binding Related.Count}">
+                                        <TextBlock Classes="section" Text="{loc:Str Projects.Memory.Related}"/>
+                                        <ItemsControl ItemsSource="{Binding Related}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:RelatedThing">
+                                                    <Button Classes="ghost" Margin="0,0,0,6" Padding="10,6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                            Command="{Binding $parent[ItemsControl].((vm:ProjectMemoryViewModel)DataContext).OpenRelatedCommand}"
+                                                            CommandParameter="{Binding}" AutomationProperties.Name="{Binding Title}"
+                                                            AutomationProperties.AutomationId="Projects_Memory_OpenRelated">
+                                                        <Grid ColumnDefinitions="Auto,*">
+                                                            <TextBlock Text="{Binding Kind}" FontSize="10" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                                            <TextBlock Grid.Column="1" Classes="rowTitle" Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                                                        </Grid>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
                                 </StackPanel>
                             </ScrollViewer>
                         </DockPanel>

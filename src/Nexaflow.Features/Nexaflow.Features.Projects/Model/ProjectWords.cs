@@ -35,6 +35,39 @@ public static class ProjectWords
         ProjectChangeKind.ItemAssigned    => Str.Format("Projects.Change.AssignedFormat", entry.Title, Assignee(ProjectStore.AssigneeNamed(entry.To))),
         ProjectChangeKind.ItemWaitingOn   => entry.To is null ? Str.Format("Projects.Change.NotWaitingFormat", entry.Title)
                                                               : Str.Format("Projects.Change.WaitingFormat", entry.Title, entry.To),
+        ProjectChangeKind.NoteAdded       => Str.Format("Projects.Change.NoteAddedFormat", entry.Title),
+        ProjectChangeKind.NoteEdited      => Str.Format("Projects.Change.NoteEditedFormat", entry.Title),
+        ProjectChangeKind.NoteReplaced    => Str.Format("Projects.Change.NoteReplacedFormat", entry.Title, entry.From),
+        ProjectChangeKind.NoteDeleted     => Str.Format("Projects.Change.NoteDeletedFormat", entry.Title),
         _                                 => Str.Format("Projects.Change.DeletedFormat", entry.Title),
+    };
+
+    public static string Group(NoteGroup group) => group switch
+    {
+        NoteGroup.Rule       => Str.Get("Projects.Memory.Group.Rule"),
+        NoteGroup.Decision   => Str.Get("Projects.Memory.Group.Decision"),
+        NoteGroup.Background => Str.Get("Projects.Memory.Group.Background"),
+        NoteGroup.Person     => Str.Get("Projects.Memory.Group.Person"),
+        NoteGroup.Question   => Str.Get("Projects.Memory.Group.Question"),
+        _                    => Str.Get("Projects.Memory.Group.Preference"),
+    };
+
+    /// <summary>What a note's row says under its title: its group and topic, who wrote it, and when it last changed.</summary>
+    public static string NoteLine(ProjectNote note) => string.Join("  ·  ", new[]
+    {
+        Group(note.Group),
+        note.Topic,
+        note.ReplacedBy is null ? null : Str.Get("Projects.Memory.Replaced"),
+        note.Changed is null ? null : Actor(note.By),
+        note.Changed is null ? null : ProjectTimes.Shown(note.Changed),
+    }.Where(part => !string.IsNullOrEmpty(part)));
+
+    /// <summary>What sort of thing a note is linked to, from its type in the <see cref="ProjectGraph"/>.</summary>
+    public static string RelatedKind(string type) => type switch
+    {
+        ProjectGraph.NoteType         => Str.Get("Projects.Memory.Kind.Note"),
+        ProjectGraph.ItemType         => Str.Get("Projects.Memory.Kind.Item"),
+        ProjectGraph.ConversationType => Str.Get("Projects.Memory.Kind.Conversation"),
+        _                             => Str.Get("Projects.Memory.Kind.File"),
     };
 }

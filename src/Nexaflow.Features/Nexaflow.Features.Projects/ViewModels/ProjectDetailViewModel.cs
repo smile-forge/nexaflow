@@ -107,7 +107,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
     private bool _loading;
 
     public ProjectDetailViewModel(ProjectOperations ops, ProjectsConfig config, string folderName,
-                                  IShellServices? shell = null, IAIService? ai = null, ProjectVisits? visits = null)
+                                  IShellServices? shell = null, IAIService? ai = null, ProjectVisits? visits = null, ProjectPreferences? preferences = null)
     {
         _svc         = ops;
         _config      = config;
@@ -116,6 +116,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
         _ai          = ai;
         Answering    = ai?.Gate(AiAbility.GeneralIntelligence);
         Overview     = new ProjectOverviewViewModel(this, ops, shell, ai, visits);
+        Memory       = new ProjectMemoryViewModel(this, new ProjectMemory(ops, folderName, preferences), shell);
         _projectPath = System.IO.Path.Combine(ops.RootPath, folderName);
         DescriptionDocument.Changed += (_, _) => DescriptionWritten();
         Load();
@@ -128,6 +129,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
     public const int OverviewTab = 0;
     public const int DetailsTab  = 1;
     public const int BacklogTab  = 2;
+    public const int MemoryTab   = 3;
 
     /// <summary>What the Overview tab shows.</summary>
     public ProjectOverviewViewModel Overview { get; }
@@ -210,7 +212,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
         _loading = true;
         try
         {
-            Overview.Visit(info.Id);
+            Overview.Of(info.Id);
             ProjectName  = string.IsNullOrWhiteSpace(info.Name) ? FolderName : info.Name;
             Description  = info.Description;
             SolutionFile = info.SolutionFile;
@@ -224,6 +226,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
             }
 
             ShowBacklog(info.Backlog);
+            Memory.Refresh();
         }
         finally { _loading = false; }
     }
@@ -249,19 +252,20 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
 
     private readonly List<IDisposable> _watches = [];
 
-    /// <summary>Follows the project's files, so what the assistant or another window changes shows here. A project has none to follow
-    /// until it is first written.</summary>
+    /// <summary>Follows the project's files, so what the assistant or another window changes shows here: each folder once it is there.</summary>
     private void WatchFiles()
     {
-        if (_shell is null || _watches.Count > 0 || !ProjectStore.Exists(_projectPath)) return;
-        _watches.Add(_shell.WatchFolder(ProjectStore.FolderOf(_projectPath), _ => ReadAgain()));
-        _watches.Add(_shell.WatchFolder(ProjectStore.ItemsFolderOf(_projectPath), _ => ReadAgain()));
+        if (_shell is null) return;
+        foreach (var folder in ProjectStore.FoldersOf(_projectPath))
+            if (_watched.Add(folder)) _watches.Add(_shell.WatchFolder(folder, _ => ReadAgain()));
     }
+
+    private readonly HashSet<string> _watched = [];
 
     /// <summary>Saves by <paramref name="save"/> and says when the project last changed. One that has stopped being readable since
     /// the page read it is left as it is: the page keeps what it shows, read-only, and says why. What is no longer there to change —
     /// an item deleted elsewhere — is not saved, and the page is brought up to date.</summary>
-    private bool TrySave(Action save)
+    internal bool TrySave(Action save)
     {
         try
         {
@@ -499,7 +503,8 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
     public string GetContext() => IsUnreadable ? ProjectReadouts.UnreadableContext(ProjectName, ReadFailure!) : ProjectReadouts.DetailContext(
         ProjectName, NeedsUpgrade, Description,
         [.. CompletionCriteria.Select(c => c.ToModel())],
-        [.. Backlog.Select(b => new ProjectReadouts.BacklogLine(b.Title, b.StatusLabel, b.Assignee, b.SavedWaitingOn))]);
+        [.. Backlog.Select(b => new ProjectReadouts.BacklogLine(b.Title, b.StatusLabel, b.Assignee, b.SavedWaitingOn))])
+        + "\n\n" + ProjectReadouts.Steering(Memory.Notes);
 
     /// <summary>Scope = this project's folder path, so two Project Detail tabs stay distinguishable when pinned together
     /// and the tools act only within this project.</summary>
@@ -558,6 +563,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
 
         // ── Writing the project (ProjectDetailTools) ──
         .. ProjectDetailTools.For(this),
+        .. ProjectMemoryTools.For(this),
     ];
 
     /// <summary>The project's history, oldest first.</summary>

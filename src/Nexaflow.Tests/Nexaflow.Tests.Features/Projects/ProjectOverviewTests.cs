@@ -35,8 +35,13 @@ public class ProjectOverviewTests
         Directory.CreateDirectory(Path.Combine(_config.ProjectDirectory, "alpha"));
     }
 
-    private ProjectDetailViewModel Open(ProjectVisits? visits = null, IShellServices? shell = null, IAIService? ai = null) =>
-        new(_ops, _config, "alpha", shell, ai, visits);
+    /// <summary>The project's page, in front of the person.</summary>
+    private ProjectDetailViewModel Open(ProjectVisits? visits = null, IShellServices? shell = null, IAIService? ai = null)
+    {
+        var page = new ProjectDetailViewModel(_ops, _config, "alpha", shell, ai, visits);
+        page.Arrive();
+        return page;
+    }
 
     private void AsAgent(Action act) => _ops.ActingAs(ProjectActor.Agent, () => { act(); return 0; });
 
@@ -76,6 +81,22 @@ public class ProjectOverviewTests
         _clock.Now += TimeSpan.FromMinutes(1);
         second.Release();
         Assert.IsFalse(Open(visits).Overview.Changes.Any(change => change.IsNew), "seen on the visit before");
+    }
+
+    [TestMethod]
+    [CoversNode("projects-overview-changes")]
+    public void AProjectOnlyPinnedToAConversation_IsNotVisited()
+    {
+        _ops.AddToDo("alpha", "One");
+        var visits = new ProjectVisits(_local);
+        Open(visits).Release();
+        var project = _ops.GetProjectId("alpha");
+        var seen    = visits.LastVisit(project);
+
+        _clock.Now += TimeSpan.FromHours(1);
+        new ProjectDetailViewModel(_ops, _config, "alpha", visits: visits).Release();
+
+        Assert.AreEqual(seen, visits.LastVisit(project));
     }
 
     [TestMethod]

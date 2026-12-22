@@ -82,19 +82,36 @@ public sealed partial class ProjectOverviewViewModel : ObservableObject
     }
 
     /// <summary>The page is open on <paramref name="project"/>: from here on, this is the visit. Empty for a project with no id yet.</summary>
-    internal void Visit(Guid project)
+    private bool _isHere;
+
+    /// <summary>The project the page is of. Empty for one with no id yet.</summary>
+    internal void Of(Guid project)
     {
         if (project == _project || project == Guid.Empty) return;
-        _project   = project;
-        _lastVisit = _visits?.LastVisit(project);
-        _visits?.Remember(project, _ops.Now);
+        _project = project;
+        if (_isHere) BeginVisit();
+    }
+
+    /// <summary>The person has the page in front of them: from here on, this is the visit. A page only pinned to a conversation is never
+    /// visited, so what the assistant does through it is still news.</summary>
+    internal void Arrive()
+    {
+        if (_isHere) return;
+        _isHere = true;
+        if (_project != Guid.Empty) BeginVisit();
+    }
+
+    private void BeginVisit()
+    {
+        _lastVisit = _visits?.LastVisit(_project);
+        _visits?.Remember(_project, _ops.Now);
     }
 
     /// <summary>The page closed.</summary>
     internal void Leave()
     {
         if (_ai is not null) _ai.ConversationArtifactSaved -= OnConversationNoted;
-        if (_project != Guid.Empty) _visits?.Remember(_project, _ops.Now);
+        if (_isHere && _project != Guid.Empty) _visits?.Remember(_project, _ops.Now);
     }
 
     /// <summary>Shows the project as it now stands.</summary>
@@ -125,7 +142,9 @@ public sealed partial class ProjectOverviewViewModel : ObservableObject
     {
         var load = ++_loadsOfConversations;
         var read = await ReadConversationsAsync();
-        if (load == _loadsOfConversations) Conversations = [.. read.Select(conversation => new OverviewConversation(conversation))];
+        if (load != _loadsOfConversations) return;
+        Conversations = [.. read.Select(conversation => new OverviewConversation(conversation))];
+        Suggestions   = _page.OpenSuggestions(read);
     }
 
     /// <summary>A conversation has just been summarised, which may be one of these.</summary>
@@ -136,4 +155,23 @@ public sealed partial class ProjectOverviewViewModel : ObservableObject
 
     [RelayCommand]
     private void OpenConversation(OverviewConversation conversation) => _page.OpenConversation(conversation.Conversation.Id);
+
+    /// <summary>What was decided in the project's conversations and is neither in its memory nor dismissed.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSuggestions))]
+    private IReadOnlyList<SuggestedDecision> _suggestions = [];
+
+    public bool HasSuggestions => Suggestions.Count > 0;
+
+    [RelayCommand]
+    private void KeepSuggestion(SuggestedDecision suggestion)
+    {
+        if (_page.AnswerSuggestion(suggestion, keep: true)) Suggestions = [.. Suggestions.Where(one => one != suggestion)];
+    }
+
+    [RelayCommand]
+    private void DismissSuggestion(SuggestedDecision suggestion)
+    {
+        if (_page.AnswerSuggestion(suggestion, keep: false)) Suggestions = [.. Suggestions.Where(one => one != suggestion)];
+    }
 }

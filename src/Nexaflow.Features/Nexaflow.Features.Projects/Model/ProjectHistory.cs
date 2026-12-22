@@ -73,7 +73,7 @@ public static class ProjectHistory
     }
 
     private static bool ContinuesLast(string end, ProjectActivityEntry entry) =>
-        entry is { By: ProjectActor.Person, Kind: ProjectChangeKind.DetailsEdited or ProjectChangeKind.CriteriaChanged or ProjectChangeKind.ItemEdited }
+        entry is { By: ProjectActor.Person, Kind: ProjectChangeKind.DetailsEdited or ProjectChangeKind.CriteriaChanged or ProjectChangeKind.ItemEdited or ProjectChangeKind.NoteEdited }
         && EntriesIn(end).LastOrDefault() is { } last
         && last.By == entry.By && last.Kind == entry.Kind && last.Item == entry.Item
         && entry.At - last.At < OneSitting;

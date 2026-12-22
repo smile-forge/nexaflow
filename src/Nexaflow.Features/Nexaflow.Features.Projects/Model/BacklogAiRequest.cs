@@ -25,7 +25,8 @@ public sealed record BacklogAiRequest(ConversationRecord Conversation, string Pr
             $"Backlog item: {itemTitle}\n" +
             $"Status: {statusLabel}\n" +
             (string.IsNullOrWhiteSpace(itemDescription) ? string.Empty : $"\nDetails:\n{itemDescription}\n") +
-            "\nThe project folder is attached as context — read its files as needed. The project's own record is in its .nf folder: project.json, and a markdown file under items for each backlog item.";
+            "\nThe project and its folder are attached as context. Look in the project's memory with recall before you start, read its files as needed, "
+            + "and use remember for what is decided or learnt that later conversations should know.";
 
         var conversation = new ConversationRecord
         {
@@ -35,6 +36,7 @@ public sealed record BacklogAiRequest(ConversationRecord Conversation, string Pr
                 : Str.Format("Projects.Detail.TaskConversationFormat", itemTitle),
             Context =
             [
+                new ContextRef { PageKind = "ProjectDetail", PageParams = new() { ["path"] = projectPath } },   // its memory, backlog and rules
                 new ContextRef
                 {
                     PageKind   = "FileSystem",
