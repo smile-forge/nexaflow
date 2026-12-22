@@ -11,14 +11,14 @@
     </UserControl.Styles>
 
     <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Spacing="4">
-        <Button Classes="ghost" Padding="8,3" Command="{Binding ShowCommand}" ToolTip.Tip="{loc:Str Projects.Tasks.ShowTip}"
+        <Button Classes="ghost" Padding="8,3" Command="{Binding Show}" ToolTip.Tip="{loc:Str Projects.Tasks.ShowTip}"
                 AutomationProperties.Name="{Binding Title}" AutomationProperties.AutomationId="Projects_TaskRemote_Show">
             <StackPanel Orientation="Horizontal" Spacing="5">
                 <TextBlock Text="🤖" FontSize="12" VerticalAlignment="Center"/>
                 <TextBlock Text="{Binding Title}" FontSize="11" MaxWidth="180" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
             </StackPanel>
         </Button>
-        <Button Classes="ghost" Padding="8,3" Content="&#x25A0;" Command="{Binding StopCommand}" ToolTip.Tip="{loc:Str Projects.Tasks.StopTip}"
+        <Button Classes="ghost" Padding="8,3" Content="&#x25A0;" Command="{Binding Stop}" ToolTip.Tip="{loc:Str Projects.Tasks.StopTip}"
                 AutomationProperties.Name="{loc:Str Projects.Tasks.Stop}" AutomationProperties.AutomationId="Projects_TaskRemote_Stop"/>
     </StackPanel>
 </UserControl>

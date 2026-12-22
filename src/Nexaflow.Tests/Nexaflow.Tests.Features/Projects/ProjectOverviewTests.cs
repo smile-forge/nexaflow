@@ -110,7 +110,13 @@ public class ProjectOverviewTests
         _ops.ModifyToDo("alpha", ids[0], waitingOn: "Sam");
         _ops.ModifyToDo("alpha", ids[3], waitingOn: "nobody now");
 
-        var overview = Open().Overview;
+        var page     = Open();
+        var overview = page.Overview;
+        var (underWay, waiting, changes) = (overview.UnderWay, overview.Waiting, overview.Changes);
+        page.ReadAgain();
+        Assert.AreSame(underWay, overview.UnderWay, "nothing changed, so nothing is drawn again");
+        Assert.AreSame(waiting, overview.Waiting);
+        Assert.AreSame(changes, overview.Changes);
 
         CollectionAssert.AreEqual(new[] { ids[1] }, overview.UnderWay.Select(item => item.Id).ToArray());
         CollectionAssert.AreEqual(new[] { ids[0] }, overview.Waiting.Select(item => item.Id).ToArray());

@@ -105,8 +105,8 @@ public sealed class TaskRemote(LiveTaskRun run, string title, string projectDir,
 {
     public string Title { get; } = title;
 
-    public System.Windows.Input.ICommand StopCommand { get; } = new CommunityToolkit.Mvvm.Input.RelayCommand(run.Stop);
+    public void Stop() => run.Stop();
 
-    public System.Windows.Input.ICommand ShowCommand { get; } = new CommunityToolkit.Mvvm.Input.RelayCommand(() =>
-        shell.OpenTab("ProjectDetail", new() { ["path"] = projectDir }));
+    /// <summary>Goes to the project the task is of.</summary>
+    public void Show() => shell.OpenTab("ProjectDetail", new() { ["path"] = projectDir });
 }

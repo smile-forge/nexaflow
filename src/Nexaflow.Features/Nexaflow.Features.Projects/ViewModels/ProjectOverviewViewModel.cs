@@ -120,17 +120,24 @@ public sealed partial class ProjectOverviewViewModel : ObservableObject
     /// <summary>Shows the project as it now stands.</summary>
     internal void Show(IReadOnlyList<ProjectActivityEntry> history, IEnumerable<BacklogItemViewModel> backlog, IReadOnlyList<AgentTaskRun> runs)
     {
-        ForYou = [.. runs.Where(run => run.NeedsPerson).Select(run => new OverviewRun(run.Task, run.Title, $"{ProjectWords.State(run.State)}  ·  {ProjectTimes.Shown(run.Started)}"))];
+        ForYou = Kept(ForYou, runs.Where(run => run.NeedsPerson).Select(run => new OverviewRun(run.Task, run.Title, $"{ProjectWords.State(run.State)}  ·  {ProjectTimes.Shown(run.Started)}")));
         var fresh = history.Count(IsNew);
-        Changes = [.. history.Reverse().Take(ChangesShown).Select(entry =>
-            new OverviewChange(ProjectTimes.Shown(entry.At), ProjectWords.Actor(entry.By), ProjectWords.Change(entry, _page.Config), IsNew(entry)))];
+        Changes = Kept(Changes, history.Reverse().Take(ChangesShown).Select(entry =>
+            new OverviewChange(ProjectTimes.Shown(entry.At), ProjectWords.Actor(entry.By), ProjectWords.Change(entry, _page.Config), IsNew(entry))));
         SinceText = _lastVisit is not { } last ? Str.Get("Projects.Overview.FirstVisit")
                   : fresh == 0                 ? Str.Format("Projects.Overview.NothingNewFormat", ProjectTimes.Shown(last))
                   :                              Str.Format("Projects.Overview.NewFormat", fresh, ProjectTimes.Shown(last));
 
         var open = backlog.Where(row => !_ops.IsClosed(row.StatusKey)).ToList();
-        UnderWay = [.. open.Where(row => _ops.IsUnderWay(row.StatusKey)).Select(Item)];
-        Waiting  = [.. open.Where(row => row.IsWaiting).Select(Item)];
+        UnderWay = Kept(UnderWay, open.Where(row => _ops.IsUnderWay(row.StatusKey)).Select(Item));
+        Waiting  = Kept(Waiting, open.Where(row => row.IsWaiting).Select(Item));
+    }
+
+    /// <summary>The rows shown where <paramref name="now"/> says the same: rows drawn again for nothing lose a press that lands meanwhile.</summary>
+    private static IReadOnlyList<T> Kept<T>(IReadOnlyList<T> shown, IEnumerable<T> now)
+    {
+        var rows = now.ToList();
+        return shown.SequenceEqual(rows) ? shown : rows;
     }
 
     private bool IsNew(ProjectActivityEntry entry) => entry.By == ProjectActor.Agent && entry.At > _lastVisit;

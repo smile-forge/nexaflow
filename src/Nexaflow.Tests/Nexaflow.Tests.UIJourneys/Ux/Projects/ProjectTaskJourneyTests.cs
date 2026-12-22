@@ -48,6 +48,7 @@ public class ProjectTaskJourneyTests : OptionsOverlayJourney
     [TestMethod]
     [JourneyCovers("node:projects-task-runner")]
     [JourneyCovers("node:projects-task-store")]
+    [SecondLaunch(SecondLaunchReason.SecondState, "a workspace that starts with Projects on and a model answering; the settings journey starts with neither, and turns Projects on itself")]
     public void A_task_does_what_it_may_asks_for_the_rest_and_is_looked_over()
     {
         _model.Says(
