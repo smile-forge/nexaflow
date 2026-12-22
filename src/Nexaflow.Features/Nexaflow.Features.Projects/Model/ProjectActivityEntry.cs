@@ -28,6 +28,11 @@ public enum ProjectChangeKind
     PlanEdited,
     PlanAgreed,
     PlanDeleted,
+    TaskAdded,
+    TaskEdited,
+    TaskDeleted,
+    TaskStarted,
+    TaskEnded,
 }
 
 /// <summary>One line of a project's history: what changed, when, and who changed it.</summary>

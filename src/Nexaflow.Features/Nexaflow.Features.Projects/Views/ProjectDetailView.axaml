@@ -1,5 +1,5 @@
 <!--
-    A project's tab. Over it, while the project is in the old format, a banner offering the upgrade. Then five tabs, the last two Plans and Memory, each a list beside its editor: Overview —
+    A project's tab. Over it, while the project is in the old format, a banner offering the upgrade. Then six tabs, the last three Plans, Memory and Tasks, each a list beside its editor: Overview —
     what has changed, the assistant's changes since the last visit marked, and beside it what is under way, what waits on somebody
     and the conversations started from the project; Project Details — the name, when it was last written, its solution file, its markdown description and its completion criteria,
     each with its status — and Backlog: the add box over the items in the order they are worked through (drag one to move
@@ -69,6 +69,9 @@
         </Style>
         <Style Selector="TextBlock.change.new">
             <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="TextBlock.call.failed">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
         </Style>
         <Style Selector="TextBlock.nothing">
             <Setter Property="FontSize" Value="12"/>
@@ -140,6 +143,26 @@
                         </StackPanel>
 
                         <StackPanel Grid.Column="2">
+                            <!-- Runs of tasks that wait to be answered or looked over: first, since nothing moves until the person does -->
+                            <StackPanel IsVisible="{Binding HasForYou}" Margin="0,0,0,18">
+                                <TextBlock Classes="section" Text="{loc:Str Projects.Overview.ForYou}"/>
+                                <ItemsControl ItemsSource="{Binding ForYou}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:OverviewRun">
+                                            <Button Classes="ghost" Margin="0,0,0,6" Padding="12,8" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                    BorderBrush="{DynamicResource AccentBrush}"
+                                                    Command="{Binding $parent[ItemsControl].((vm:ProjectOverviewViewModel)DataContext).OpenTaskCommand}" CommandParameter="{Binding}"
+                                                    AutomationProperties.Name="{Binding Title}" AutomationProperties.AutomationId="Projects_Overview_OpenTask">
+                                                <StackPanel>
+                                                    <TextBlock Classes="rowTitle" Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding Note}" FontSize="10" Margin="0,3,0,0"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
                             <TextBlock Classes="section" Text="{loc:Str Projects.Overview.UnderWay}"/>
                             <TextBlock Classes="nothing" Text="{loc:Str Projects.Overview.NothingUnderWay}" IsVisible="{Binding HasNothingUnderWay}"/>
                             <ItemsControl ItemsSource="{Binding UnderWay}" ItemTemplate="{StaticResource OverviewItemRow}"/>
@@ -479,8 +502,16 @@
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="💬" FontSize="12" Margin="0,0,6,0"/>
                                                 <TextBlock Text="{loc:Str Projects.Detail.PlanWithAi}"/>
-                                            </StackPanel>
-                                        </Button>
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <Button Classes="ghost" Margin="0,0,10,4" ToolTip.Tip="{loc:Str Projects.Detail.MakeTaskTip}"
+                                                            Command="{Binding #ItemEditor.((vm:ProjectDetailViewModel)DataContext).MakeTaskCommand}" CommandParameter="{Binding}"
+                                                            AutomationProperties.Name="{loc:Str Projects.Detail.MakeTask}" AutomationProperties.AutomationId="Projects_Detail_MakeTask">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="⏱" FontSize="12" Margin="0,0,6,0"/>
+                                                            <TextBlock Text="{loc:Str Projects.Detail.MakeTask}"/>
+                                                        </StackPanel>
+                                                    </Button>
                                     </WrapPanel>
                                 </StackPanel>
                             </ScrollViewer>
@@ -689,6 +720,170 @@
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Panel>
+                </Grid>
+            </TabItem>
+            <!-- ══ Tasks ══ -->
+            <TabItem Classes="themed" Header="{loc:Str Projects.Detail.Tab.Tasks}" AutomationProperties.AutomationId="Projects_Tab_Tasks">
+                <Grid x:Name="TasksPane" IsEnabled="{Binding IsEditable}" ColumnDefinitions="*,5,2*">
+                    <DockPanel DataContext="{Binding Tasks}" x:DataType="vm:ProjectTasksViewModel">
+                        <Button DockPanel.Dock="Top" Classes="lead" Margin="16,14,16,8" Padding="12,7" HorizontalAlignment="Right" Content="{loc:Str Projects.Tasks.New}"
+                                Command="{Binding NewTaskCommand}" AutomationProperties.AutomationId="Projects_Tasks_New"/>
+                        <TextBlock DockPanel.Dock="Top" Margin="16,0,16,8" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource DangerBrush}"
+                                   Text="{Binding UnreadableText}" IsVisible="{Binding UnreadableText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        <Panel>
+                            <TextBlock Classes="nothing" Margin="20,8" Text="{loc:Str Projects.Tasks.Empty}" IsVisible="{Binding IsEmpty}"/>
+                            <ListBox Classes="rows" Margin="12,0" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected, Mode=TwoWay}"
+                                     AutomationProperties.AutomationId="Projects_Tasks_List">
+                                <ListBox.Styles>
+                                    <Style Selector="ListBoxItem" x:DataType="vm:AgentTaskViewModel">
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+                                    </Style>
+                                </ListBox.Styles>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:AgentTaskViewModel">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Title}" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text=" •" FontSize="13" Foreground="{DynamicResource AccentBrush}" IsVisible="{Binding HasUnsavedChanges}"
+                                                           ToolTip.Tip="{loc:Str Projects.Detail.UnsavedTip}"/>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding RowNote}" FontSize="10" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Panel>
+                    </DockPanel>
+
+                    <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"/>
+
+                    <Panel Grid.Column="2" Background="{DynamicResource SurfaceBrush}" DataContext="{Binding Tasks}" x:DataType="vm:ProjectTasksViewModel">
+                        <TextBlock Classes="nothing" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" Text="{loc:Str Projects.Tasks.Select}"
+                                   IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNull}}"/>
+                        <DockPanel IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16,10">
+                                <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                                    <Button Classes="lead" Content="{loc:Str Projects.Detail.Save}" Command="{Binding SaveTaskCommand}"
+                                            AutomationProperties.AutomationId="Projects_Tasks_Save"/>
+                                    <Button Grid.Column="1" Classes="ghost" Margin="10,0,0,0" Content="{loc:Str Projects.Tasks.Start}" Command="{Binding StartTaskCommand}"
+                                            vcc:AiAbilityGating.Gate="{Binding #TasksPane.((vm:ProjectDetailViewModel)DataContext).Answering}"
+                                            AutomationProperties.AutomationId="Projects_Tasks_Start"/>
+                                    <TextBlock Grid.Column="2" Margin="14,0" VerticalAlignment="Center" FontSize="11" TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource TextMutedBrush}" Text="{Binding Progress}"/>
+                                    <Button Grid.Column="3" Classes="danger" Content="{loc:Str Projects.Detail.Delete}" Command="{Binding DeleteTaskCommand}"
+                                            AutomationProperties.AutomationId="Projects_Tasks_Delete"/>
+                                </Grid>
+                            </Border>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel Margin="16,14,16,8">
+                                    <!-- What to do, what it may do, and how much it may take -->
+                                    <StackPanel DataContext="{Binding Selected}" x:DataType="vm:AgentTaskViewModel">
+                                        <TextBlock Classes="section" Text="{loc:Str Projects.Detail.ItemTitle}"/>
+                                        <TextBox Text="{Binding Title}" Margin="0,0,0,12" AutomationProperties.Name="{loc:Str Projects.Detail.ItemTitle}"
+                                                 AutomationProperties.AutomationId="Projects_Tasks_Title"/>
+                                        <TextBlock Classes="section" Text="{loc:Str Projects.Tasks.WhatToDo}"/>
+                                        <Border Classes="editorFrame">
+                                            <md:NexaTextSurface IsReadOnly="False" Document="{Binding TextDocument}" WrittenIn="markdown"/>
+                                        </Border>
+                                        <TextBlock Classes="section" Margin="0,14,0,5" Text="{loc:Str Projects.Tasks.May}"/>
+                                        <WrapPanel>
+                                            <CheckBox Margin="0,0,18,0" FontSize="12" Content="{loc:Str Projects.Tasks.MayBacklog}" IsChecked="{Binding MayBacklog}"
+                                                      AutomationProperties.AutomationId="Projects_Tasks_MayBacklog"/>
+                                            <CheckBox Margin="0,0,18,0" FontSize="12" Content="{loc:Str Projects.Tasks.MayPlans}" IsChecked="{Binding MayPlans}"
+                                                      AutomationProperties.AutomationId="Projects_Tasks_MayPlans"/>
+                                            <CheckBox FontSize="12" Content="{loc:Str Projects.Tasks.MayFiles}" IsChecked="{Binding MayFiles}"
+                                                      AutomationProperties.AutomationId="Projects_Tasks_MayFiles"/>
+                                        </WrapPanel>
+                                        <TextBlock Classes="nothing" FontSize="11" Text="{loc:Str Projects.Tasks.MayHint}"/>
+                                        <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,12,0,0">
+                                            <StackPanel>
+                                                <TextBlock Classes="section" Text="{loc:Str Projects.Tasks.Minutes}"/>
+                                                <NumericUpDown Width="120" FontSize="12" Minimum="1" Maximum="1440" Increment="5" FormatString="0" Value="{Binding Minutes}"
+                                                               AutomationProperties.Name="{loc:Str Projects.Tasks.Minutes}" AutomationProperties.AutomationId="Projects_Tasks_Minutes"/>
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <TextBlock Classes="section" Text="{loc:Str Projects.Tasks.Steps}"/>
+                                                <NumericUpDown Width="120" FontSize="12" Minimum="1" Maximum="1000" Increment="10" FormatString="0" Value="{Binding Steps}"
+                                                               AutomationProperties.Name="{loc:Str Projects.Tasks.Steps}" AutomationProperties.AutomationId="Projects_Tasks_Steps"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <!-- Its runs, and the one chosen -->
+                                    <StackPanel Margin="0,20,0,0" IsVisible="{Binding HasRuns}">
+                                        <TextBlock Classes="section" Text="{loc:Str Projects.Tasks.Runs}"/>
+                                        <ComboBox HorizontalAlignment="Stretch" FontSize="12" ItemsSource="{Binding Runs}" SelectedItem="{Binding SelectedRun, Mode=TwoWay}"
+                                                  AutomationProperties.Name="{loc:Str Projects.Tasks.Runs}" AutomationProperties.AutomationId="Projects_Tasks_Runs">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:TaskRunViewModel">
+                                                    <TextBlock Text="{Binding Heading}" FontSize="12"/>
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel x:Name="RunShown" Margin="0,10,0,0" IsVisible="{Binding HasRun}">
+                                        <StackPanel DataContext="{Binding SelectedRun}" x:DataType="vm:TaskRunViewModel">
+                                            <Grid ColumnDefinitions="*,Auto,Auto">
+                                                <TextBlock Text="{Binding Used}" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"/>
+                                                <Button Grid.Column="1" Classes="danger" Padding="10,4" Content="{loc:Str Projects.Tasks.Stop}" IsVisible="{Binding IsLive}"
+                                                        Command="{Binding #RunShown.((vm:ProjectTasksViewModel)DataContext).StopRunCommand}"
+                                                        AutomationProperties.AutomationId="Projects_Tasks_Stop"/>
+                                                <Button Grid.Column="2" Classes="lead" Padding="10,4" Content="{loc:Str Projects.Tasks.Reviewed}" IsVisible="{Binding NeedsReview}"
+                                                        Command="{Binding #RunShown.((vm:ProjectTasksViewModel)DataContext).MarkReviewedCommand}"
+                                                        AutomationProperties.AutomationId="Projects_Tasks_Reviewed"/>
+                                            </Grid>
+
+                                            <!-- What it asks -->
+                                            <Border IsVisible="{Binding IsWaiting}" Margin="0,8,0,0" Padding="12,10" CornerRadius="6" BorderThickness="1"
+                                                    BorderBrush="{DynamicResource AccentBrush}">
+                                                <StackPanel>
+                                                    <TextBlock Classes="section" Text="{loc:Str Projects.Tasks.Asks}"/>
+                                                    <TextBlock Text="{Binding Why}" FontSize="12" TextWrapping="Wrap"
+                                                               IsVisible="{Binding Why, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                                    <TextBlock Text="{Binding Asked}" FontSize="12" Margin="0,8,0,10" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas"/>
+                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                        <Button Classes="lead" Padding="10,5" Content="{loc:Str Projects.Tasks.Allow}"
+                                                                Command="{Binding #RunShown.((vm:ProjectTasksViewModel)DataContext).AllowCommand}"
+                                                                AutomationProperties.AutomationId="Projects_Tasks_Allow"/>
+                                                        <Button Classes="ghost" Padding="10,5" Content="{loc:Str Projects.Tasks.AllowAlways}" ToolTip.Tip="{loc:Str Projects.Tasks.AllowAlwaysTip}"
+                                                                Command="{Binding #RunShown.((vm:ProjectTasksViewModel)DataContext).AllowAlwaysCommand}"
+                                                                AutomationProperties.AutomationId="Projects_Tasks_AllowAlways"/>
+                                                        <Button Classes="ghost" Padding="10,5" Content="{loc:Str Projects.Tasks.Refuse}"
+                                                                Command="{Binding #RunShown.((vm:ProjectTasksViewModel)DataContext).RefuseCommand}"
+                                                                AutomationProperties.AutomationId="Projects_Tasks_Refuse"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+
+                                            <StackPanel IsVisible="{Binding HasReport}" Margin="0,12,0,0">
+                                                <TextBlock Classes="section" Text="{loc:Str Projects.Tasks.Report}"/>
+                                                <md:NexaTextSurface IsReadOnly="True" Document="{Binding Report}" WrittenIn="markdown"/>
+                                            </StackPanel>
+                                            <StackPanel IsVisible="{Binding HasFiles}" Margin="0,12,0,0">
+                                                <TextBlock Classes="section" Text="{loc:Str Projects.Tasks.Files}"/>
+                                                <SelectableTextBlock Text="{Binding FilesText}" FontSize="12" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                            <StackPanel IsVisible="{Binding HasCalls}" Margin="0,12,0,0">
+                                                <TextBlock Classes="section" Text="{loc:Str Projects.Tasks.Did}"/>
+                                                <ItemsControl ItemsSource="{Binding Calls}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="vm:RunCallLine">
+                                                            <Grid ColumnDefinitions="Auto,Auto,*" Margin="0,0,0,4">
+                                                                <TextBlock Text="{Binding When}" FontSize="10" Margin="0,2,10,0" Foreground="{DynamicResource TextMutedBrush}"/>
+                                                                <TextBlock Grid.Column="1" Text="{Binding Tool}" FontSize="11" Margin="0,1,10,0" Foreground="{DynamicResource TextMutedBrush}"/>
+                                                                <TextBlock Grid.Column="2" Classes="call" Classes.failed="{Binding Failed}" Text="{Binding Summary}" FontSize="12" TextWrapping="Wrap"/>
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </StackPanel>
                                     </StackPanel>
                                 </StackPanel>
                             </ScrollViewer>

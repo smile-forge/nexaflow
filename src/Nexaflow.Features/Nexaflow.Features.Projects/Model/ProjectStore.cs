@@ -43,11 +43,13 @@ public static class ProjectStore
     public static string ItemsFolderOf(string projectDir) => Path.Combine(projectDir, FolderName, ItemsFolderName);
     public static string MemoryFolderOf(string projectDir) => Path.Combine(projectDir, FolderName, "memory");
     public static string PlansFolderOf(string projectDir) => Path.Combine(projectDir, FolderName, "plans");
+    public static string TasksFolderOf(string projectDir) => Path.Combine(projectDir, FolderName, "tasks");
+    public static string RunsFolderOf(string projectDir) => Path.Combine(projectDir, FolderName, "runs");
 
     /// <summary>The folders of the store there are now, each to be followed on its own: a project has none until it is first written,
     /// and no memory until something is remembered.</summary>
     public static IReadOnlyList<string> FoldersOf(string projectDir) =>
-        [.. new[] { FolderOf(projectDir), ItemsFolderOf(projectDir), MemoryFolderOf(projectDir), PlansFolderOf(projectDir) }.Where(Directory.Exists)];
+        [.. new[] { FolderOf(projectDir), ItemsFolderOf(projectDir), MemoryFolderOf(projectDir), PlansFolderOf(projectDir), TasksFolderOf(projectDir), RunsFolderOf(projectDir) }.Where(Directory.Exists)];
     public static string HeaderPath(string projectDir)    => Path.Combine(projectDir, FolderName, HeaderFileName);
     public static string HistoryPath(string projectDir)   => Path.Combine(projectDir, FolderName, HistoryFileName);
     public static string ItemPath(string projectDir, Guid id) => Path.Combine(ItemsFolderOf(projectDir), id.ToString("D") + ItemExtension);

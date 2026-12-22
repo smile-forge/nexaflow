@@ -148,6 +148,26 @@ public static class ProjectReadouts
         $"### {plan.Title}\n**ID:** {plan.Id}\n**State:** {StateWord(state)}\n\n{plan.Text}"
       + (items.Count == 0 ? string.Empty : "\n\n**In the backlog:**\n" + string.Join("\n", items.Select(item => $"- [{item.Status}] {item.Title}")));
 
+    /// <summary>What <c>read_tasks</c> answers when none is named: each task, and how its last run went.</summary>
+    public static string Tasks(IReadOnlyList<(AgentTask Task, AgentTaskRun? Last)> tasks) => tasks.Count == 0
+        ? "The project has no tasks."
+        : string.Join("\n", tasks.Select(one => $"- '{one.Task.Title}' ({one.Task.Id}): {RunLine(one.Last)}"));
+
+    /// <summary>What <c>read_tasks</c> answers for one: what it says, what it may do, and its last run's report.</summary>
+    public static string Task(AgentTask task, AgentTaskRun? last) =>
+        $"### {task.Title}\n**ID:** {task.Id}\n**May without asking:** {(task.May.Count == 0 ? "nothing" : string.Join(", ", task.May.Order().Select(may => may.ToString().ToLowerInvariant())))}"
+      + $"\n**Limits:** {task.Minutes} minutes, {task.Steps} steps\n**Last run:** {RunLine(last)}\n\n{task.Text}"
+      + (last is null || last.Report.Length == 0 ? string.Empty : $"\n\n**Its report:**\n{last.Report}")
+      + (last is null || last.Files.Count == 0 ? string.Empty : $"\n\n**Files changed while it ran:**\n{string.Join("\n", last.Files.Select(file => $"- {file}"))}");
+
+    private static string RunLine(AgentTaskRun? run) => run is null ? "never run"
+        : $"{run.State switch
+        {
+            TaskRunState.LimitReached => "stopped at its limit",
+            TaskRunState.Waiting      => "waiting for the user's answer",
+            _                         => run.State.ToString().ToLowerInvariant(),
+        }}, started {ProjectTimes.Shown(run.Started)}{(run.IsLive ? string.Empty : run.Reviewed ? ", looked over by the user" : ", not looked over yet")}";
+
     /// <summary>How many notes are read out whole in one answer; the rest are named.</summary>
     private const int NotesRead = 12;
 
@@ -245,6 +265,11 @@ public static class ProjectReadouts
         ProjectChangeKind.PlanEdited      => $"edited the plan '{entry.Title}'",
         ProjectChangeKind.PlanAgreed      => $"agreed the plan '{entry.Title}'",
         ProjectChangeKind.PlanDeleted     => $"deleted the plan '{entry.Title}'",
+        ProjectChangeKind.TaskAdded       => $"wrote the task '{entry.Title}'",
+        ProjectChangeKind.TaskEdited      => $"edited the task '{entry.Title}'",
+        ProjectChangeKind.TaskDeleted     => $"deleted the task '{entry.Title}'",
+        ProjectChangeKind.TaskStarted     => $"started the task '{entry.Title}'",
+        ProjectChangeKind.TaskEnded       => $"ended the task '{entry.Title}' ({entry.To})",
         _                                 => $"deleted '{entry.Title}'",
     };
 

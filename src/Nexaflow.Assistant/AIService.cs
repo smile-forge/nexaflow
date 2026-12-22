@@ -1094,7 +1094,7 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
 
     public Task<AiResponse?> RunAgentAsync(IPageViewModel? page, string input, bool includeContext, IAIResponseHandler approval,
                                           CancellationToken ct = default)
-        => RunAgentAsync(page, input, includeContext, approval, AgentRunOptions.Typed with { Conversation = approval.ConversationName }, ct);
+        => RunAgentAsync(page, input, includeContext, approval, AgentRunOptions.Typed with { Conversation = approval.ConversationName, MaxSteps = approval.StepLimit }, ct);
 
     /// <summary>
     /// Runs a request through the agent loop on the model its row routes it to (<see cref="RouteAsync"/>). The machine's model,
@@ -1268,7 +1268,7 @@ public sealed class AIService : IWorkspaceAssistant, IAnswersRequests
         try
         {
             var planMode = false;
-            for (var step = 0; step < MaxAgentSteps; step++)
+            for (var step = 0; step < (options.MaxSteps ?? MaxAgentSteps); step++)
             {
                 ct.ThrowIfCancellationRequested();
 

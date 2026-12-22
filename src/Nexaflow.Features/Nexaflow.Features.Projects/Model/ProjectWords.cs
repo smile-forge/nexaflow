@@ -43,6 +43,12 @@ public static class ProjectWords
         ProjectChangeKind.PlanEdited      => Str.Format("Projects.Change.PlanEditedFormat", entry.Title),
         ProjectChangeKind.PlanAgreed      => Str.Format("Projects.Change.PlanAgreedFormat", entry.Title),
         ProjectChangeKind.PlanDeleted     => Str.Format("Projects.Change.PlanDeletedFormat", entry.Title),
+        ProjectChangeKind.TaskAdded       => Str.Format("Projects.Change.TaskAddedFormat", entry.Title),
+        ProjectChangeKind.TaskEdited      => Str.Format("Projects.Change.TaskEditedFormat", entry.Title),
+        ProjectChangeKind.TaskDeleted     => Str.Format("Projects.Change.TaskDeletedFormat", entry.Title),
+        ProjectChangeKind.TaskStarted     => Str.Format("Projects.Change.TaskStartedFormat", entry.Title),
+        ProjectChangeKind.TaskEnded       => Str.Format("Projects.Change.TaskEndedFormat", entry.Title,
+                                                 Enum.TryParse<TaskRunState>(entry.To, out var ended) ? State(ended) : entry.To),
         _                                 => Str.Format("Projects.Change.DeletedFormat", entry.Title),
     };
 
@@ -87,4 +93,15 @@ public static class ProjectWords
     /// <summary>What a plan's row says under its title: where it stands, who wrote it, and when it last changed.</summary>
     public static string PlanLine(ProjectPlan plan, PlanState state) =>
         plan.Changed is null ? State(state) : string.Join("  ·  ", State(state), Actor(plan.By), ProjectTimes.Shown(plan.Changed));
+
+    public static string State(TaskRunState state) => state switch
+    {
+        TaskRunState.Running      => Str.Get("Projects.Tasks.State.Running"),
+        TaskRunState.Waiting      => Str.Get("Projects.Tasks.State.Waiting"),
+        TaskRunState.Finished     => Str.Get("Projects.Tasks.State.Finished"),
+        TaskRunState.Stopped      => Str.Get("Projects.Tasks.State.Stopped"),
+        TaskRunState.LimitReached => Str.Get("Projects.Tasks.State.LimitReached"),
+        TaskRunState.Failed       => Str.Get("Projects.Tasks.State.Failed"),
+        _                         => Str.Get("Projects.Tasks.State.Interrupted"),
+    };
 }

@@ -42,6 +42,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
         foreach (var watch in _watches) watch.Dispose();
         _watches.Clear();
         Overview.Leave();
+        Tasks.Release();
         Answering?.Dispose();
     }
 
@@ -107,7 +108,8 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
     private bool _loading;
 
     public ProjectDetailViewModel(ProjectOperations ops, ProjectsConfig config, string folderName,
-                                  IShellServices? shell = null, IAIService? ai = null, ProjectVisits? visits = null, ProjectPreferences? preferences = null)
+                                  IShellServices? shell = null, IAIService? ai = null, ProjectVisits? visits = null, ProjectPreferences? preferences = null,
+                                                                AgentTaskRunner? runner = null)
     {
         _svc         = ops;
         _config      = config;
@@ -117,6 +119,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
         Answering    = ai?.Gate(AiAbility.GeneralIntelligence);
         Overview     = new ProjectOverviewViewModel(this, ops, shell, ai, visits);
         Plans        = new ProjectPlansViewModel(this, new ProjectPlans(ops, folderName), shell);
+        Tasks        = new ProjectTasksViewModel(this, ops, shell, runner);
         Memory       = new ProjectMemoryViewModel(this, new ProjectMemory(ops, folderName, preferences), shell);
         _projectPath = System.IO.Path.Combine(ops.RootPath, folderName);
         DescriptionDocument.Changed += (_, _) => DescriptionWritten();
@@ -132,6 +135,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
     public const int BacklogTab  = 2;
     public const int PlansTab    = 3;
     public const int MemoryTab   = 4;
+    public const int TasksTab    = 5;
 
     /// <summary>What the Overview tab shows.</summary>
     public ProjectOverviewViewModel Overview { get; }
@@ -148,7 +152,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
 
     private void ShowOverviewItems()
     {
-        if (SelectedTabIndex == OverviewTab) Overview.Show(IsUnreadable ? [] : Activity(), Backlog);
+        if (SelectedTabIndex == OverviewTab) Overview.Show(IsUnreadable ? [] : Activity(), Backlog, Tasks.AllRuns);
     }
 
     /// <summary>Shows an item in the backlog, selected; false when the backlog has none with that id.</summary>
@@ -186,7 +190,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
 
     /// <summary>The project's files changed: shows what they now say, keeping every edit on the page not yet saved, the item
     /// selected and the search. While they cannot be read the page keeps what it shows, read-only.</summary>
-    internal void ReadAgain()
+    public void ReadAgain()
     {
         if (!TryRead(out var info)) return;
         Show(info);
@@ -230,6 +234,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
             ShowBacklog(info.Backlog);
             Plans.Refresh();
             Memory.Refresh();
+            Tasks.Refresh();
         }
         finally { _loading = false; }
     }
@@ -572,6 +577,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
         .. ProjectDetailTools.For(this),
         .. ProjectPlanTools.For(this),
         .. ProjectMemoryTools.For(this),
+        .. AgentTaskTools.For(this),
     ];
 
     /// <summary>The project's history, oldest first.</summary>

@@ -13,6 +13,9 @@ public sealed record OverviewChange(string When, string Who, string What, bool I
 /// <summary>A backlog item as the overview shows it.</summary>
 public sealed record OverviewItem(Guid Id, string Title, string StatusLabel, string StatusSwatch, string Note);
 
+/// <summary>A run of a task that waits for the person, as the overview shows it.</summary>
+public sealed record OverviewRun(Guid Task, string Title, string Note);
+
 /// <summary>A conversation as the overview shows it.</summary>
 public sealed record OverviewConversation(LinkedConversation Conversation)
 {
@@ -115,8 +118,9 @@ public sealed partial class ProjectOverviewViewModel : ObservableObject
     }
 
     /// <summary>Shows the project as it now stands.</summary>
-    internal void Show(IReadOnlyList<ProjectActivityEntry> history, IEnumerable<BacklogItemViewModel> backlog)
+    internal void Show(IReadOnlyList<ProjectActivityEntry> history, IEnumerable<BacklogItemViewModel> backlog, IReadOnlyList<AgentTaskRun> runs)
     {
+        ForYou = [.. runs.Where(run => run.NeedsPerson).Select(run => new OverviewRun(run.Task, run.Title, $"{ProjectWords.State(run.State)}  ·  {ProjectTimes.Shown(run.Started)}"))];
         var fresh = history.Count(IsNew);
         Changes = [.. history.Reverse().Take(ChangesShown).Select(entry =>
             new OverviewChange(ProjectTimes.Shown(entry.At), ProjectWords.Actor(entry.By), ProjectWords.Change(entry, _page.Config), IsNew(entry)))];
@@ -174,4 +178,14 @@ public sealed partial class ProjectOverviewViewModel : ObservableObject
     {
         if (_page.AnswerSuggestion(suggestion, keep: false)) Suggestions = [.. Suggestions.Where(one => one != suggestion)];
     }
+
+    /// <summary>The runs of the project's tasks that wait to be answered or looked over, newest first.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasForYou))]
+    private IReadOnlyList<OverviewRun> _forYou = [];
+
+    public bool HasForYou => ForYou.Count > 0;
+
+    [RelayCommand]
+    private void OpenTask(OverviewRun run) => _page.ShowTask(run.Task);
 }
