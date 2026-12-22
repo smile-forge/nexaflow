@@ -1,4 +1,4 @@
-<Project Sdk="WixToolset.Sdk/7.0.0">
+<Project Sdk="WixToolset.Sdk/7.0.1">
   <!--
     The AI host, once for the machine: Nexaflow.AiHost and its runtime into Program Files\Smile-forge\AiHost (Package.wxs), where
     every app that runs models through it finds it. The Nexaflow bundle always installs it, and Nexaflow's own MSI carries no copy;

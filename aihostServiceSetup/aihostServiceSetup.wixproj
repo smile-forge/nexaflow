@@ -1,4 +1,4 @@
-<Project Sdk="WixToolset.Sdk/7.0.0">
+<Project Sdk="WixToolset.Sdk/7.0.1">
   <!--
     The AI host as the machine's service: the registration alone (Package.wxs). The host itself is aihostSetup's, installed once
     in Program Files\Smile-forge\AiHost; this package names its executable, built by aihostSetup's HostPayload.targets. The
@@ -18,7 +18,7 @@
 
   <ItemGroup>
     <!-- Pinned to the WixToolset.Sdk version above, as nexaflowSetup's are. -->
-    <PackageReference Include="WixToolset.Util.wixext" Version="7.0.0" />
+    <PackageReference Include="WixToolset.Util.wixext" Version="7.0.1" />
     <!-- Built after the host's own package, so a solution build restores and builds the host once, there, before this names it. -->
     <ProjectReference Include="..\aihostSetup\aihostSetup.wixproj" />
   </ItemGroup>
