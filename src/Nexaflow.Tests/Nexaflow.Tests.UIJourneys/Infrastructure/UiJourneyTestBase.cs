@@ -240,7 +240,7 @@ public abstract partial class UiJourneyTestBase : FileSystemUiTestBase
     protected bool AskTheAiBar(string text)
     {
         var bar = WaitForId("AiInputBox", 10);
-        if (bar is null || !WaitForFs(() => bar.IsEnabled, 30)) return false;
+        if (bar is null || !WaitForFs(() => bar.IsEnabled && MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("AiBar_Queue")) is null, 30)) return false;
         bar.Click();
         Keyboard.Type(text);
         Wait.UntilInputIsProcessed();

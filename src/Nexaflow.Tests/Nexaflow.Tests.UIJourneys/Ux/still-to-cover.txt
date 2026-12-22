@@ -5,8 +5,6 @@
 # key comes off this list in the same change. One key per line; # starts a comment.
 
 # config
-config:AiChatConfig.IsAnalysisEnabled
-config:AiChatConfig.Retention
 config:AudioConfig.SpectrumBarCount
 
 config:ConsoleConfig.WatcherInitialSeconds
@@ -41,27 +39,12 @@ config:WslConfig.SyncRules
 # node
 node:agent-document-tools
 node:agent-generation-tools
-node:ai-intent-symbol
-node:aibar-activity-ticker
-node:aibar-background-tasks
-node:aibar-bar-reply
-node:aibar-cancel
-node:aibar-chat-key-hooks
-node:aibar-input-group
-node:aibar-prefill
-node:aibar-queue
-node:aibar-response-overlay  needs a model: every part of it is a reply or asks about one
-node:aichat-analysis
-node:aichat-config
 node:av-scan-action
-node:chrome-activity-ticker
-node:chrome-aibar            needs a model: Cancel and Queue show only while it answers
 node:chrome-content-area
 node:chrome-message-actions       no message carries an action offline in one launch (update, WSL and session-restore offers all need more)
 node:chrome-tab-tearoff-drag
 node:code-folding
 node:code-highlighting
-node:configure-workspace
 node:dotnet-cli
 node:dotnet-nuget-check
 node:dotnet-startup-cache
@@ -82,14 +65,12 @@ node:network-discovery       partly built: mDNS and listening for announcements 
 node:network-graph           partly built: the topology view and matching a derived IPv6 address to its MAC are not yet
 node:network-guard           partly built: the audit of what was sent is not yet
 node:network-protocol        partly built: state, authoring, review, trust and hosting of descriptions are not yet
-node:opt-manage-ai
 node:page-contents-injection
 node:page-search
 node:registry-write-elevation
 node:run-in-sandbox          not built yet: a journey proves it once it is
 node:search-in-file          not built yet: a journey proves it once it is
 node:search-index-query
-node:solver-ai-solve
 node:sysinfo-elevation
 node:tear-off
 node:theme-system            partly built: the reduce-motion switch, per-feature region tokens and immersive tuning are not yet

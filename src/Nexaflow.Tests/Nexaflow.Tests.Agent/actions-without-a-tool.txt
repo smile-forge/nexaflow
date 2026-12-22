@@ -702,6 +702,8 @@ action:Shell/AiGrid_CancelAdd  unreviewed
 action:Shell/AiGrid_Cell  unreviewed
 action:Shell/AiGrid_ConfirmAdd  unreviewed
 action:Shell/AiGrid_DownloadLocal  unreviewed
+action:Shell/AiGrid_Model  no-tool: picks which of a provider's models a new column of the ability grid holds, before it is added
+action:Shell/AiGrid_Provider  no-tool: picks whose models a new column of the ability grid offers, before it is added
 action:Shell/AiGrid_RemoveColumn  unreviewed
 action:Shell/AiInputBox  unreviewed
 action:Shell/Chrome_BreadcrumbBar  unreviewed
