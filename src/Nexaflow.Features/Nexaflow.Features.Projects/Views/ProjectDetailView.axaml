@@ -782,6 +782,27 @@
                             </Border>
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel Margin="16,14,16,8">
+                                    <!-- What it asks, before all else: it does nothing until it is answered -->
+                                    <Border IsVisible="{Binding Waiting, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="0,0,0,16" Padding="12,10" CornerRadius="6"
+                                            BorderThickness="1" BorderBrush="{DynamicResource AccentBrush}">
+                                        <StackPanel>
+                                            <StackPanel DataContext="{Binding Waiting}" x:DataType="vm:TaskRunViewModel">
+                                                <TextBlock Classes="section" Text="{loc:Str Projects.Tasks.Asks}"/>
+                                                <TextBlock Text="{Binding Why}" FontSize="12" TextWrapping="Wrap"
+                                                           IsVisible="{Binding Why, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                                <TextBlock Text="{Binding Asked}" FontSize="12" Margin="0,8,0,10" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas"/>
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <Button Classes="lead" Padding="10,5" Content="{loc:Str Projects.Tasks.Allow}" Command="{Binding AllowCommand}"
+                                                        AutomationProperties.AutomationId="Projects_Tasks_Allow"/>
+                                                <Button Classes="ghost" Padding="10,5" Content="{loc:Str Projects.Tasks.AllowAlways}" ToolTip.Tip="{loc:Str Projects.Tasks.AllowAlwaysTip}"
+                                                        Command="{Binding AllowAlwaysCommand}" AutomationProperties.AutomationId="Projects_Tasks_AllowAlways"/>
+                                                <Button Classes="ghost" Padding="10,5" Content="{loc:Str Projects.Tasks.Refuse}" Command="{Binding RefuseCommand}"
+                                                        AutomationProperties.AutomationId="Projects_Tasks_Refuse"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+
                                     <!-- What to do, what it may do, and how much it may take -->
                                     <StackPanel DataContext="{Binding Selected}" x:DataType="vm:AgentTaskViewModel">
                                         <TextBlock Classes="section" Text="{loc:Str Projects.Detail.ItemTitle}"/>
@@ -839,27 +860,7 @@
                                                         AutomationProperties.AutomationId="Projects_Tasks_Reviewed"/>
                                             </Grid>
 
-                                            <!-- What it asks -->
-                                            <Border IsVisible="{Binding IsWaiting}" Margin="0,8,0,0" Padding="12,10" CornerRadius="6" BorderThickness="1"
-                                                    BorderBrush="{DynamicResource AccentBrush}">
-                                                <StackPanel>
-                                                    <TextBlock Classes="section" Text="{loc:Str Projects.Tasks.Asks}"/>
-                                                    <TextBlock Text="{Binding Why}" FontSize="12" TextWrapping="Wrap"
-                                                               IsVisible="{Binding Why, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                                                    <TextBlock Text="{Binding Asked}" FontSize="12" Margin="0,8,0,10" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas"/>
-                                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                                        <Button Classes="lead" Padding="10,5" Content="{loc:Str Projects.Tasks.Allow}"
-                                                                Command="{Binding #RunShown.((vm:ProjectTasksViewModel)DataContext).AllowCommand}"
-                                                                AutomationProperties.AutomationId="Projects_Tasks_Allow"/>
-                                                        <Button Classes="ghost" Padding="10,5" Content="{loc:Str Projects.Tasks.AllowAlways}" ToolTip.Tip="{loc:Str Projects.Tasks.AllowAlwaysTip}"
-                                                                Command="{Binding #RunShown.((vm:ProjectTasksViewModel)DataContext).AllowAlwaysCommand}"
-                                                                AutomationProperties.AutomationId="Projects_Tasks_AllowAlways"/>
-                                                        <Button Classes="ghost" Padding="10,5" Content="{loc:Str Projects.Tasks.Refuse}"
-                                                                Command="{Binding #RunShown.((vm:ProjectTasksViewModel)DataContext).RefuseCommand}"
-                                                                AutomationProperties.AutomationId="Projects_Tasks_Refuse"/>
-                                                    </StackPanel>
-                                                </StackPanel>
-                                            </Border>
+
 
                                             <StackPanel IsVisible="{Binding HasReport}" Margin="0,12,0,0">
                                                 <TextBlock Classes="section" Text="{loc:Str Projects.Tasks.Report}"/>

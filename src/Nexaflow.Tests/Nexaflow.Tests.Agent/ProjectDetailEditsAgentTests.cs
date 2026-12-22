@@ -459,4 +459,58 @@ public class ProjectDetailEditsAgentTests
         static string[] Plans(ProjectsConfig config) =>
             [.. new ProjectPlans(new ProjectOperations(config), ProjectFixture.Folder).Read().Plans.Select(plan => $"{plan.Title}|{plan.Text}|{plan.Agreed is null}")];
     });
+
+    [TestMethod]
+    [AgentCovers("tool:ProjectDetail/read_tasks")]
+    [AgentCovers("tool:ProjectDetail/write_task")]
+    [AgentCovers("action:Projects/Projects_Detail_MakeTask")]
+    [AgentCovers("action:Projects/Projects_Tasks_New")]
+    [AgentCovers("action:Projects/Projects_Tasks_Title")]
+    [AgentCovers("action:Projects/Projects_Tasks_MayBacklog")]
+    [AgentCovers("action:Projects/Projects_Tasks_MayPlans")]
+    [AgentCovers("action:Projects/Projects_Tasks_MayFiles")]
+    [AgentCovers("action:Projects/Projects_Tasks_Minutes")]
+    [AgentCovers("action:Projects/Projects_Tasks_Steps")]
+    [AgentCovers("action:Projects/Projects_Tasks_Save")]
+    [CoversNode("projects-ai-act-read-tasks")]
+    [CoversNode("projects-ai-act-write-task")]
+    public void ATaskWritten_IsTheOneTheTasksTabSaves_OnceTheUserAllows() => UiTurns.OnUi(async () =>
+    {
+        const string item = "Draw the legend";
+        var (byHand, byAgent, handConfig, agentConfig) = await TwoPagesAsync();
+        using var _ = byHand;
+        using var __ = byAgent;
+
+        byHand.Pick("Projects_Detail_Backlog", Item(byHand, item));
+        byHand.Press("Projects_Detail_MakeTask");
+        byHand.Settle();
+        byHand.TypeInto("Projects_Tasks_Title", "Legend");
+        byHand.Toggle("Projects_Tasks_MayBacklog");
+        byHand.Toggle("Projects_Tasks_MayPlans");
+        byHand.Toggle("Projects_Tasks_MayFiles");
+        byHand.Named<NumericUpDown>("Projects_Tasks_Minutes").Value = 10;
+        byHand.Named<NumericUpDown>("Projects_Tasks_Steps").Value = 15;
+        Model(byHand).Tasks.Selected!.TextDocument.Load("Draw it.");   // the text surface carries no id of its own
+        byHand.Settle();
+        byHand.Press("Projects_Tasks_Save");
+        await byAgent.AskedFirstAsync("write_task", new JsonObject
+        {
+            ["title"] = "Legend", ["text"] = "Draw it.", ["item"] = item, ["may"] = "backlog, plans, files", ["minutes"] = "10", ["steps"] = "15",
+        }, () => Tasks(agentConfig).Length == 0);
+
+        Assert.AreEqual(1, Tasks(handConfig).Length);
+        CollectionAssert.AreEqual(Tasks(handConfig), Tasks(agentConfig));
+        StringAssert.Contains((await byAgent.CalledAsync("read_tasks")).AnswerToStep(0), "never run");
+
+        byHand.Press("Projects_Tasks_New");
+        Assert.AreEqual(1, Tasks(handConfig).Length, "one begun is not kept until it is saved");
+
+        static string[] Tasks(ProjectsConfig config)
+        {
+            var ops = new ProjectOperations(config);
+            var backlog = ops.GetProjectInfo(ProjectFixture.Folder).Backlog;
+            return [.. new AgentTasks(ops, ProjectFixture.Folder).Read().Tasks.Select(task =>
+                $"{task.Title}|{task.Text}|{string.Join(",", task.May.Order())}|{task.Minutes}|{task.Steps}|{backlog.FirstOrDefault(one => one.Id == task.Item)?.Title}")];
+        }
+    });
 }

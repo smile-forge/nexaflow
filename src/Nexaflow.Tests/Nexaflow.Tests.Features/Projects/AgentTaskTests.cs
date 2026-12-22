@@ -58,7 +58,7 @@ public class AgentTaskTests
     }
 
     [TestMethod]
-    [CoversNode("projects-functionality")]
+    [CoversNode("projects-task-store")]
     public void ATask_ReadsBackAsKept_AndAWordItDoesNotKnowAllowsNothing()
     {
         var kept = _tasks.Save(new AgentTask { Title = "Tidy", Text = "Do it.\n", May = new HashSet<TaskPermission> { TaskPermission.Files, TaskPermission.Backlog }, Minutes = 5, Steps = 7 });
@@ -72,7 +72,7 @@ public class AgentTaskTests
     }
 
     [TestMethod]
-    [CoversNode("projects-functionality")]
+    [CoversNode("projects-task-runner")]
     public async Task WhatTheTaskMayDo_IsDoneUnasked_AndEverythingElseWaitsForThePerson()
     {
         var answers = new List<bool>();
@@ -104,7 +104,7 @@ public class AgentTaskTests
     }
 
     [TestMethod]
-    [CoversNode("projects-functionality")]
+    [CoversNode("projects-task-runner")]
     public async Task ARun_StopsAtItsTime_WaitingNotCounted_AndIsToldToFinishBefore()
     {
         var told = new List<string>();
@@ -131,7 +131,7 @@ public class AgentTaskTests
     }
 
     [TestMethod]
-    [CoversNode("projects-functionality")]
+    [CoversNode("projects-task-runner")]
     public async Task ARunsRecord_SaysWhatItDidAndWhichFilesChanged_AndAStoppedOneSaysSo()
     {
         Directory.CreateDirectory(Path.Combine(_project, "docs"));
@@ -159,7 +159,7 @@ public class AgentTaskTests
     }
 
     [TestMethod]
-    [CoversNode("projects-functionality")]
+    [CoversNode("projects-task-store")]
     public async Task ARunLeftLiveByANexaflowThatHasGone_IsInterrupted_AndOneNoModelAnsweredFailed()
     {
         _tasks.Save(new AgentTaskRun { Title = "Left", State = TaskRunState.Waiting, Started = DateTime.UtcNow.AddHours(-1), Question = new TaskQuestion(DateTime.UtcNow, "?", []) });
@@ -173,7 +173,7 @@ public class AgentTaskTests
     }
 
     [TestMethod]
-    [CoversNode("projects-detail")]
+    [CoversNode("projects-tasks-run")]
     public async Task TheTasksTab_StartsWhatIsSaved_AnswersIt_AndTheOverviewListsItUntilItIsLookedOver()
     {
         var item = _ops.AddToDo("alpha", "Clean up", "The old notes.");
@@ -191,8 +191,7 @@ public class AgentTaskTests
 
         tab.StartTaskCommand.Execute(null);
         Assert.IsFalse(tab.StartTaskCommand.CanExecute(null), "one at a time");
-        Assert.IsTrue(tab.SelectedRun!.IsWaiting);
-        StringAssert.Contains(tab.SelectedRun.Asked, "delete_file");
+        StringAssert.Contains(tab.Waiting!.Asked, "delete_file");
         page.SelectedTabIndex = ProjectDetailViewModel.OverviewTab;
         page.Overview.OpenTaskCommand.Execute(page.Overview.ForYou.Single());
         Assert.AreEqual(ProjectDetailViewModel.TasksTab, page.SelectedTabIndex);
@@ -202,6 +201,7 @@ public class AgentTaskTests
         page.ReadAgain();
         Assert.AreEqual("Left it.", tab.SelectedRun!.Report.ToString());
         Assert.IsTrue(tab.SelectedRun.NeedsReview);
+        Assert.IsNull(tab.Waiting);
 
         tab.MarkReviewedCommand.Execute(null);
         Assert.IsTrue(_tasks.Runs().Single().Reviewed);
@@ -210,7 +210,7 @@ public class AgentTaskTests
     }
 
     [TestMethod]
-    [CoversNode("projects-ai-act")]
+    [CoversNode("projects-ai-act-write-task")]
     public async Task TheAssistant_WritesATaskForThePersonToStart_AndReadsHowItWent()
     {
         var page = new ProjectDetailViewModel(_ops, _config, "alpha", runner: _runner);

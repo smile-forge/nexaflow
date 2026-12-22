@@ -663,6 +663,19 @@ action:Projects/Projects_Plans_Delete  no-tool: deletes a plan for good, once th
 action:Projects/Projects_Plans_List  no-tool: a readout of the project's plans; read_plan lists them
 action:Projects/Projects_Tab_Memory  no-tool: visual - the tab shown on a project's page; recall gives the notes
 action:Projects/Projects_Tab_Plans  no-tool: visual - the tab shown on a project's page; read_plan gives the plans
+action:Projects/Projects_Overview_OpenTask  no-tool: visual - shows a task that waits for the person; read_tasks says how each stands
+action:Projects/Projects_Tab_Tasks  no-tool: visual - the tab shown on a project's page; read_tasks gives the tasks
+action:Projects/Projects_TaskRemote_Show  no-tool: visual - goes to the project whose task runs
+action:Projects/Projects_TaskRemote_Stop  no-tool: stopping work done unattended is the person's
+action:Projects/Projects_Tasks_Allow  no-tool: the person's answer to what a task asks to do
+action:Projects/Projects_Tasks_AllowAlways  no-tool: the person's answer to what a task asks to do
+action:Projects/Projects_Tasks_Delete  no-tool: deletes a task for good, once the person confirms; write_task rewrites one
+action:Projects/Projects_Tasks_List  no-tool: a readout of the project's tasks; read_tasks lists them
+action:Projects/Projects_Tasks_Refuse  no-tool: the person's answer to what a task asks to do
+action:Projects/Projects_Tasks_Reviewed  no-tool: says the person has looked a run over
+action:Projects/Projects_Tasks_Runs  no-tool: visual - chooses the run shown; read_tasks gives the last one's report
+action:Projects/Projects_Tasks_Start  no-tool: starting work done unattended is the person's; the model writes the task
+action:Projects/Projects_Tasks_Stop  no-tool: stopping work done unattended is the person's
 action:Projects/Projects_Tab_Backlog  no-tool: visual - the tab shown on a project's page; read_project and read_backlog_item give both
 action:Projects/Projects_Tab_Overview  no-tool: visual - shows one of the page's tabs; read_project_history and read_project_conversations give the model what it holds
 action:Projects/Projects_Tab_Details  no-tool: visual - the tab shown on a project's page; read_project and read_backlog_item give both

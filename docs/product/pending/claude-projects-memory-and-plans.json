@@ -253,16 +253,144 @@
           }
         ]
       }
+    },
+    "projects-tasks": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ViewModels/ProjectTasksViewModel.cs",
+          "class": "ProjectTasksViewModel"
+        }
+      ]
+    },
+    "projects-tasks-editor": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ViewModels/AgentTaskViewModel.cs",
+          "class": "AgentTaskViewModel"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectDetailEditsAgentTests.cs",
+            "class": "ProjectDetailEditsAgentTests",
+            "method": "ATaskWritten_IsTheOneTheTasksTabSaves_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "projects-tasks-run": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ViewModels/ProjectTasksViewModel.cs",
+          "class": "ProjectTasksViewModel",
+          "method": "StartTask"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Projects/AgentTaskTests.cs",
+            "class": "AgentTaskTests",
+            "method": "TheTasksTab_StartsWhatIsSaved_AnswersIt_AndTheOverviewListsItUntilItIsLookedOver"
+          }
+        ]
+      }
+    },
+    "projects-task-store": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/Model/AgentTasks.cs",
+          "class": "AgentTasks"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features/Projects/AgentTaskTests.cs",
+            "class": "AgentTaskTests",
+            "method": "ATask_ReadsBackAsKept_AndAWordItDoesNotKnowAllowsNothing"
+          }
+        ]
+      }
+    },
+    "projects-task-runner": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/Model/AgentTaskRunner.cs",
+          "class": "AgentTaskRunner"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/AgentTaskAgentTests.cs",
+            "class": "AgentTaskAgentTests",
+            "method": "ATask_ChangesTheProjectsFilesAsItMay_AndDeletesNoneUntilThePersonAllows"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-read-tasks": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/AgentTaskTools.cs",
+          "class": "AgentTaskTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectDetailEditsAgentTests.cs",
+            "class": "ProjectDetailEditsAgentTests",
+            "method": "ATaskWritten_IsTheOneTheTasksTabSaves_OnceTheUserAllows"
+          }
+        ]
+      }
+    },
+    "projects-ai-act-write-task": {
+      "links": [
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.Projects/ClientTools/AgentTaskTools.cs",
+          "class": "AgentTaskTools",
+          "method": "For"
+        }
+      ],
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Agent/ProjectDetailEditsAgentTests.cs",
+            "class": "ProjectDetailEditsAgentTests",
+            "method": "ATaskWritten_IsTheOneTheTasksTabSaves_OnceTheUserAllows"
+          }
+        ]
+      }
     }
   },
   "is_empty": false,
-  "changed_sets": 26,
+  "changed_sets": 39,
   "touched_nodes": [
     "projects-ai-act-read-plan",
+    "projects-ai-act-read-tasks",
     "projects-ai-act-recall",
     "projects-ai-act-remember",
     "projects-ai-act-set-rule",
     "projects-ai-act-write-plan",
+    "projects-ai-act-write-task",
     "projects-memory",
     "projects-memory-graph",
     "projects-memory-links",
@@ -271,6 +399,11 @@
     "projects-overview-suggestions",
     "projects-plan-store",
     "projects-plans",
-    "projects-plans-editor"
+    "projects-plans-editor",
+    "projects-task-runner",
+    "projects-task-store",
+    "projects-tasks",
+    "projects-tasks-editor",
+    "projects-tasks-run"
   ]
 }

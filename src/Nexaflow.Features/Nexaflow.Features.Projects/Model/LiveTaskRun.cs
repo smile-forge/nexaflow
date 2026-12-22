@@ -47,6 +47,9 @@ public sealed class LiveTaskRun : IAIResponseHandler
 
     public int? StepLimit => _task.Steps;
 
+    /// <summary>Signalled once the run is to stop.</summary>
+    internal CancellationToken Stopping => _stop.Token;
+
     /// <summary>Runs the task over <paramref name="page"/> to its end, however it ends.</summary>
     internal async Task RunAsync(IAIService ai, TaskPage page, TimeProvider clock)
     {

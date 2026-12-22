@@ -4,8 +4,7 @@
              xmlns:model="using:Nexaflow.Features.Projects.Model"
              xmlns:loc="using:Nexaflow.Visuals.Avalonia.Common.Localization"
              x:Class="Nexaflow.Features.Projects.Controls.TaskRemoteControl"
-             x:DataType="model:TaskRemote"
-             AutomationProperties.AutomationId="Projects_TaskRemote">
+             x:DataType="model:TaskRemote">
 
     <UserControl.Styles>
         <StyleInclude Source="avares://Nexaflow.Features.Projects/Views/ProjectStyles.axaml"/>

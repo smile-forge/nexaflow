@@ -72,6 +72,9 @@ public sealed partial class ProjectTasksViewModel : ObservableObject
     public bool HasRuns => Runs.Count > 0;
     public bool HasRun  => SelectedRun is not null;
 
+    /// <summary>The selected task's run while it waits to be answered, or null.</summary>
+    [ObservableProperty] private TaskRunViewModel? _waiting;
+
     /// <summary>What the run going on is doing and what it has used, or empty.</summary>
     [ObservableProperty] private string _progress = string.Empty;
 
@@ -115,7 +118,7 @@ public sealed partial class ProjectTasksViewModel : ObservableObject
     }
 
     private void ShowProgress() => Progress = _live is not { Record.IsLive: true } run ? string.Empty
-        : Str.Format("Projects.Tasks.ProgressFormat", ProjectWords.State(run.Record.State), run.Record.Worked / 60, run.Record.Steps, run.Doing);
+        : Str.Format("Projects.Tasks.ProgressFormat", ProjectWords.State(run.Record.State), run.Record.Worked / 60, run.Record.Steps, run.Record.State == TaskRunState.Waiting ? string.Empty : run.Doing).TrimEnd(' ', '·');
 
     /// <summary>Reads the tasks and runs again and shows them, keeping what is typed and not saved.</summary>
     public void Refresh()
@@ -153,6 +156,7 @@ public sealed partial class ProjectTasksViewModel : ObservableObject
     {
         Runs        = Selected is not { } task ? [] : [.. AllRuns.Where(run => run.Task == task.Id).Select(run => new TaskRunViewModel(run))];
         SelectedRun = Runs.FirstOrDefault(run => run.Id == selected) ?? Runs.FirstOrDefault();
+        Waiting     = Runs.FirstOrDefault(run => run.IsWaiting);
     }
 
     private void TaskEdited(AgentTaskViewModel row)

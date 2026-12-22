@@ -59,6 +59,7 @@ public sealed class AgentTaskRunner(IShellServices shell, IAIService ai)
         {
             var models = pages.Select(page => page.GetOrCreateViewModel()).OfType<IPageViewModel>().ToList();
             foreach (var used in models.OfType<ILoadsWhenUsed>()) await used.EnsureLoadedAsync();
+            foreach (var model in models) await ReadyAsync(model, run.Stopping);
             await run.RunAsync(ai, new TaskPage(task, projectDir, models), TimeProvider.System);
         }
         catch (Exception ex) { run.Fail(ex.Message); }   // the pages could not be made or read: the run ends and says so
@@ -72,6 +73,30 @@ public sealed class AgentTaskRunner(IShellServices shell, IAIService ai)
         }
         RunsChanged?.Invoke(projectDir);
         shell.ShowNotification(Str.Format("Projects.Tasks.EndedFormat", task.Title, ProjectWords.State(run.Record.State)));
+    }
+
+    /// <summary>How long a page is given to read what it shows.</summary>
+    private static readonly TimeSpan _pageReads = TimeSpan.FromSeconds(30);
+
+    /// <summary>Done once <paramref name="page"/> has read what it tells the assistant, as a request made on it waits: a folder's page not
+    /// yet at its folder can work on no file.</summary>
+    /// <exception cref="TimeoutException">It has not in good time.</exception>
+    private static async Task ReadyAsync(IPageViewModel page, CancellationToken stopping)
+    {
+        if (page.IsContextReady || page is not System.ComponentModel.INotifyPropertyChanged says) return;
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Heard(object? sender, System.ComponentModel.PropertyChangedEventArgs changed)
+        {
+            if (page.IsContextReady) ready.TrySetResult();
+        }
+        says.PropertyChanged += Heard;
+        try
+        {
+            if (page.IsContextReady) return;
+            await ready.Task.WaitAsync(_pageReads, stopping);
+        }
+        catch (OperationCanceledException) { }   // stopped: the run ends as it begins, saying so
+        finally { says.PropertyChanged -= Heard; }
     }
 }
 
