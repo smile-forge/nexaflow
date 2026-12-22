@@ -82,7 +82,7 @@ internal sealed class BreadcrumbSiblingsButton : Button
         {
             Classes       = { "plain" },
             ItemsSource   = siblings.Select(sibling => BreadcrumbDrawing.Compose(sibling, _filters).Text).ToList(),
-            SelectedIndex = siblings.ToList().FindIndex(sibling => sibling.Path == _crumb.Path),
+            SelectedIndex = siblings.ToList().FindIndex(sibling => string.Equals(sibling.Path, _crumb.Path, StringComparison.OrdinalIgnoreCase)),
         };
         AutomationProperties.SetAutomationId(list, "Breadcrumb_SiblingList");
 

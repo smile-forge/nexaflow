@@ -50,19 +50,15 @@ node:aibar-chat-key-hooks
 node:aibar-input-group
 node:aibar-prefill
 node:aibar-queue
-node:aibar-response-overlay
-
+node:aibar-response-overlay  needs a model: every part of it is a reply or asks about one
 node:aichat-analysis
 node:aichat-config
 node:av-scan-action
 node:chrome-activity-ticker
-node:chrome-aibar
-
+node:chrome-aibar            needs a model: Cancel and Queue show only while it answers
 node:chrome-content-area
 node:chrome-message-actions       no message carries an action offline in one launch (update, WSL and session-restore offers all need more)
 node:chrome-tab-tearoff-drag
-node:chrome-topbar
-
 node:code-folding
 node:code-highlighting
 node:configure-workspace
@@ -72,14 +68,13 @@ node:dotnet-startup-cache
 node:dotnet-viewlet-match
 node:executable-report
 node:graph-build
-
 node:images-gen-image
 node:images-generation-history  drawn by a picture model: ImagesGenerate_Journey does it with one, outside this suite
 node:images-rating
 node:images-variations       drawn by a picture model: ImagesGenerate_Journey does it with one, outside this suite
 node:json-splice-save        not built yet: a journey proves it once it is
 node:json-streaming-format   not built yet: a journey proves it once it is
-node:launch-control
+node:launch-control          needs a Release build: a Debug one leaves out the single-instance guard, so a second launch hands nothing over
 node:log-file-types          partly built: text and JSON lines open; ETL and EVTX do not yet
 node:markdown-dragdrop
 node:model3d-rendering
@@ -87,26 +82,14 @@ node:network-discovery       partly built: mDNS and listening for announcements 
 node:network-graph           partly built: the topology view and matching a derived IPv6 address to its MAC are not yet
 node:network-guard           partly built: the audit of what was sent is not yet
 node:network-protocol        partly built: state, authoring, review, trust and hosting of descriptions are not yet
-node:opt-about
 node:opt-manage-ai
-node:opt-property-grid
-
-
-node:opt-setup-wizard
 node:page-contents-injection
 node:page-search
-
 node:registry-write-elevation
-node:ribbon-bar
-node:ribbon-editor
-node:ribbon-pin-group
-node:ribbon-quickedit-group
 node:run-in-sandbox          not built yet: a journey proves it once it is
-
 node:search-in-file          not built yet: a journey proves it once it is
 node:search-index-query
 node:solver-ai-solve
-
 node:sysinfo-elevation
 node:tear-off
 node:theme-system            partly built: the reduce-motion switch, per-feature region tokens and immersive tuning are not yet
@@ -118,12 +101,7 @@ node:voice-session
 node:web-default-browser
 node:web-passwords
 node:win-cux-dpi-placement
-
 node:win-cux-tab-drag-transfer
-
-node:ws-lifetimes
-node:ws-options-list
-node:ws-profile-selector
 node:wslshell-background-runs
 node:wslshell-bar-drop
 node:wslshell-bar-routing

@@ -7,6 +7,7 @@ using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
 using Nexaflow.Tests.Fixtures;
+using Nexaflow.Tests.UIJourneys.Infrastructure;
 
 namespace Nexaflow.Tests.Features.UI;
 
@@ -25,7 +26,8 @@ namespace Nexaflow.Tests.Features.UI;
 /// </para>
 /// <para>
 /// Last, Options → Shell sets a workspace left to close at once. One closed that way and opened again shows its startup
-/// tabs and offers, in a toast naming the workspace, the session it was left with; taking the offer brings its tabs back.
+/// tabs and offers, in a toast naming the workspace, the session it was left with; taking the offer brings its tabs back. Then the list
+/// in Options is what is changed: the second dragged above the first and renamed, and deleted with everything it kept.
 /// </para>
 /// Interactive desktop only — run with --filter "TestCategory=UI".
 /// </summary>
@@ -72,6 +74,9 @@ public class WorkspaceLifetimesJourneyTests : OptionsOverlayJourney
 
     /// <summary>A second workspace made in Options, the window moved to it and back, and each workspace found as it was left.</summary>
     [TestMethod]
+    [JourneyCovers("node:ws-lifetimes")]
+    [JourneyCovers("node:ws-profile-selector")]
+    [JourneyCovers("node:ws-options-list")]
     public void WorkspaceLifetimes_Journey()
     {
         RunStep("Options makes a second workspace, cloned from the first", MakeASecondWorkspace);
@@ -79,6 +84,7 @@ public class WorkspaceLifetimesJourneyTests : OptionsOverlayJourney
         RunStep("back on the first workspace, its folder tab is as it was left, at once", ResumeTheFirst);
         RunStep("and the second, left in its turn, resumes with its own folder", ResumeTheSecond);
         RunStep("set to close at once, a workspace left ends, and opened again offers the session it was left with", ReopenedOffersItsLastSession);
+        RunStep("in Options' list the second is moved above the first and renamed, then deleted with what it kept", TheListRearrangedAndOneDeleted);
         AssertJourney();
     }
 
@@ -100,6 +106,8 @@ public class WorkspaceLifetimesJourneyTests : OptionsOverlayJourney
                 rows = CountOf("Workspaces_Clone");
                 return PressNth("Workspaces_Clone", 0) && WaitForFs(() => CountOf("Workspaces_Clone") == rows + 1, 3);
             });
+            Check("While Options is open the window stays on its workspace: the selector lists nothing to switch to", () =>
+                PressNth(Selector, 0) && !WaitForFs(() => CountOf(SwitchItem) > 0, 1));
             CheckDoes("Save keeps it and closes Options", "Options_Save", () => WaitForGone("Chrome_OptionsPanel", 5));
         }
         finally
@@ -199,6 +207,90 @@ public class WorkspaceLifetimesJourneyTests : OptionsOverlayJourney
             return TabsAre(5, FolderName(_secondFolder));
         });
         Check("It shows that folder's files", () => FindInFileList(SecondMarker, 10) is not null);
+    }
+
+    /// <summary>
+    /// Options → Workspaces: the second workspace's row is dragged by its tile above the first's and renamed, and once saved the switcher
+    /// lists it so. Then, with the window on the first, the second is deleted: asked about, gone from the switcher, and gone from the disk.
+    /// </summary>
+    private void TheListRearrangedAndOneDeleted()
+    {
+        const string renamed = "Second desk";
+        Check($"Picking '{_first}' moves the window back", () => SwitchTo(_first));
+        var folders = Path.Combine(ConfigDir, "Contexts");
+        var kept = Directory.GetDirectories(folders).Length;
+
+        OnTheWorkspacesPage(() =>
+        {
+            Check("Each workspace has a row, in the switcher's order", () => WaitForFs(() => RowNames().SequenceEqual([_first, _second]), 3));
+            Check("The second's tile, dragged above the first's, moves its row there", () =>
+            {
+                if (RowTile(0) is not { } first || RowTile(1) is not { } second) return false;
+                var top = first.BoundingRectangle;
+                OutsideDrag.Press(CentreOf(second), new System.Drawing.Point(top.X + top.Width / 2, top.Y - 4));
+                return WaitForFs(() => RowNames().SequenceEqual([_second, _first]), 3);
+            });
+            Check("Its name is changed where it stands", () =>
+            {
+                if (NameBoxes().FirstOrDefault() is not { } box) return false;
+                box.AsTextBox().Text = renamed;
+                return WaitForFs(() => RowNames().SequenceEqual([renamed, _first]), 3);
+            });
+        });
+        Check("The switcher lists them in the new order, under the new name", () => SwitcherLists(renamed, _first));
+        Check("What it kept is under the new name, and nothing under the old", () =>
+            WaitForFs(() => Directory.Exists(Path.Combine(folders, renamed)) && !Directory.Exists(Path.Combine(folders, _second)) && Directory.GetDirectories(folders).Length == kept, 5));
+
+        OnTheWorkspacesPage(() =>
+        {
+            Check("Only the workspace no window shows offers Delete", () => WaitForFs(() => CountOf("Workspaces_Remove") == 1, 3));
+            Check("Delete asks first", () => PressNth("Workspaces_Remove", 0) && WaitForId("Chrome_ConfirmOk", 5) is not null);
+            CheckDoes("Confirmed, its row goes", "Chrome_ConfirmOk", () => WaitForFs(() => RowNames().SequenceEqual([_first]), 3));
+            Check("Nothing of it is deleted before Save", () => Directory.GetDirectories(folders).Length == kept);
+        });
+        Check("The switcher lists the first alone", () => SwitcherLists(_first));
+        Check("What the second kept is gone from the disk", () => WaitForFs(() => Directory.GetDirectories(folders).Length == kept - 1, 5));
+    }
+
+    /// <summary>Runs <paramref name="edits"/> on Options' Workspaces page, then saves and closes it — cancelled if Save did not close it.</summary>
+    private void OnTheWorkspacesPage(Action edits)
+    {
+        var list = OpenOptions();
+        try
+        {
+            SelectSection(list, "Workspaces", "Workspaces_Clone");
+            edits();
+            CheckDoes("Save keeps it and closes Options", "Options_Save", () => WaitForGone("Chrome_OptionsPanel", 5));
+        }
+        finally
+        {
+            if (WaitForId("Chrome_OptionsPanel", 1) is not null) CancelOptions();
+        }
+    }
+
+    /// <summary>The name box of each row of the list, top to bottom: the first of a row's three, before its icon's and its colour's.</summary>
+    private List<AutomationElement> NameBoxes() =>
+        WaitForId("Options_CustomSection", 3)?.FindAllDescendants(cf => cf.ByControlType(ControlType.Edit))
+            .OrderBy(box => box.BoundingRectangle.Y).ThenBy(box => box.BoundingRectangle.X)
+            .Where((_, at) => at % 3 == 0).ToList() ?? [];
+
+    private List<string> RowNames() => NameBoxes().Select(box => box.AsTextBox().Text).ToList();
+
+    /// <summary>The tile a row is dragged by, found by the icon drawn on it: the leftmost words beside the row's name box.</summary>
+    private AutomationElement? RowTile(int row)
+    {
+        if (NameBoxes().ElementAtOrDefault(row)?.BoundingRectangle is not { } name) return null;
+        return WaitForId("Options_CustomSection", 3)?.FindAllDescendants(cf => cf.ByControlType(ControlType.Text))
+            .Where(text => text.BoundingRectangle is var at && at.Right <= name.Left && at.Bottom >= name.Top && at.Top <= name.Bottom + name.Height)
+            .MinBy(text => text.BoundingRectangle.X);
+    }
+
+    /// <summary>Whether the switcher lists exactly <paramref name="names"/>, in order.</summary>
+    private bool SwitcherLists(params string[] names)
+    {
+        var listed = OpenSwitcher() ? SwitchItemNames() : [];
+        CloseSwitcher();
+        return listed.SequenceEqual(names);
     }
 
     // ── The selector ──────────────────────────────────────────────────────────────────────────────────────

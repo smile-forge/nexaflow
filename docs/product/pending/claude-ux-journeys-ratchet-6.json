@@ -19,6 +19,12 @@
           "doc": "src/Nexaflow.Shell/Controls/BreadcrumbBar.axaml.cs",
           "class": "BreadcrumbBar",
           "method": "AddCrumb"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Features/Nexaflow.Features.WindowsRegistry/Services/RegistryKeyReader.cs",
+          "class": "RegistryKeyReader",
+          "method": "KeysBeside"
         }
       ],
       "concerns": {
@@ -27,6 +33,11 @@
             "type": "code",
             "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Controls/BreadcrumbSiblingsTests.cs",
             "class": "BreadcrumbSiblingsTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Features.WindowsOS/WindowsRegistry/RegistryBreadcrumbTests.cs",
+            "class": "RegistryBreadcrumbTests"
           }
         ]
       }
@@ -41,12 +52,211 @@
           }
         ]
       }
+    },
+    "opt-section-shell": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Setup/SetupWizardTests.cs",
+            "class": "SetupWizardTests",
+            "method": "FirstRunWizard_ConfiguresEveryStep_AndPersistsToDisk"
+          }
+        ]
+      }
+    },
+    "opt-ai-persona": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "status": "done",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Setup/SetupWizardTests.cs",
+            "class": "SetupWizardTests",
+            "method": "FirstRunWizard_ConfiguresEveryStep_AndPersistsToDisk"
+          }
+        ]
+      }
+    },
+    "opt-shell-text-size": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Setup/SetupWizardTests.cs",
+            "class": "SetupWizardTests",
+            "method": "FirstRunWizard_ConfiguresEveryStep_AndPersistsToDisk"
+          }
+        ]
+      }
+    },
+    "ws-harness-choice": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Setup/SetupWizardTests.cs",
+            "class": "SetupWizardTests"
+          }
+        ]
+      }
+    },
+    "ws-model-downloads": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Setup/SetupWizardTests.cs",
+            "class": "SetupWizardTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Options/LocalModelsTests.cs",
+            "class": "LocalModelsTests",
+            "method": "ThePlan_ListsEachModelNotHere_AndTheRuntimeTheyShare_Once"
+          }
+        ]
+      }
+    },
+    "opt-shell-compact-view": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/ShellCompactViewTests.cs",
+            "class": "ShellCompactViewTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Setup/SetupWizardTests.cs",
+            "class": "SetupWizardTests",
+            "method": "FirstRunWizard_ConfiguresEveryStep_AndPersistsToDisk"
+          }
+        ]
+      }
+    },
+    "ws-switch-profile": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Workspaces/WorkspaceLifetimesJourneyTests.cs",
+            "class": "WorkspaceLifetimesJourneyTests"
+          }
+        ]
+      }
+    },
+    "ws-lifetimes": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/WorkspaceRuntimesTests.cs",
+            "class": "WorkspaceRuntimesTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/WorkspaceRuntimeLifetimeTests.cs",
+            "class": "WorkspaceRuntimeLifetimeTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.UIJourneys/Ux/Workspaces/WorkspaceLifetimesJourneyTests.cs",
+            "class": "WorkspaceLifetimesJourneyTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Core/Unit/WorkspaceWindowsTests.cs",
+            "class": "WorkspaceWindowsTests"
+          }
+        ]
+      }
+    },
+    "ribbon-quickedit-recolour": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Ribbon/RibbonFlyoutTests.cs",
+            "class": "RibbonFlyoutTests"
+          }
+        ]
+      }
+    },
+    "ribbon-quickedit-icon": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Ribbon/RibbonFlyoutTests.cs",
+            "class": "RibbonFlyoutTests"
+          }
+        ]
+      }
+    },
+    "ribbon-editor-colourpicker": {
+      "concerns": {
+        "tests": [
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Ribbon/RibbonEditorViewModelTests.cs",
+            "class": "RibbonEditorViewModelTests"
+          },
+          {
+            "type": "code",
+            "doc": "src/Nexaflow.Tests/Nexaflow.Tests.Shell/Ribbon/RibbonEditorStripTests.cs",
+            "class": "RibbonEditorStripTests",
+            "method": "TheColours_StayAboveTheFooter"
+          }
+        ]
+      }
+    },
+    "ws-options-list": {
+      "links": [
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Controls/WorkspaceConfigControl.axaml",
+          "class": "WorkspaceConfigControl"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Shell/Controls/WorkspaceConfigControl.axaml.cs",
+          "class": "WorkspaceConfigControl"
+        },
+        {
+          "type": "code",
+          "status": "done",
+          "doc": "src/Nexaflow.Session/WorkspacesConfig.cs",
+          "class": "WorkspacesConfig"
+        },
+        {
+          "type": "code",
+          "doc": "src/Nexaflow.Session/Services/WorkspaceManager.cs",
+          "class": "WorkspaceManager",
+          "method": "ApplyRows"
+        }
+      ]
     }
   },
   "is_empty": false,
-  "changed_sets": 3,
+  "changed_sets": 15,
   "touched_nodes": [
     "aibar-status-dot",
-    "chrome-breadcrumb-dropdown"
+    "chrome-breadcrumb-dropdown",
+    "opt-ai-persona",
+    "opt-section-shell",
+    "opt-shell-compact-view",
+    "opt-shell-text-size",
+    "ribbon-editor-colourpicker",
+    "ribbon-quickedit-icon",
+    "ribbon-quickedit-recolour",
+    "ws-harness-choice",
+    "ws-lifetimes",
+    "ws-model-downloads",
+    "ws-options-list",
+    "ws-switch-profile"
   ]
 }

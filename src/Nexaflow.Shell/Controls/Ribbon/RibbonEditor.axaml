@@ -81,7 +81,7 @@
     <!-- The editing card follows the live ribbon's width, so the surface matches the strip it edits. -->
     <vcc:ModalCard IsOpen="True" Background="{DynamicResource Surface2Brush}" Padding="24"
                    CancelCommand="{Binding CancelCommand}" CardWidth="{Binding #EditorRoot.RibbonWidth}" CardMinWidth="760">
-        <Grid RowDefinitions="Auto,Auto,Auto,Auto">
+        <Grid RowDefinitions="Auto,Auto,*,Auto">
 
             <!-- ── Header ── -->
             <Grid Margin="0,0,0,16">
@@ -185,7 +185,9 @@
                             </WrapPanel>
                         </StackPanel>
 
-                        <Grid Grid.Column="2" RowDefinitions="Auto,300">
+                        <Grid Grid.Column="2" RowDefinitions="Auto,*">
+                            <!-- The room each section is given: enough for the colours, the tallest, or what the window leaves above the footer. -->
+                            <Border Grid.Row="1" Height="350"/>
                             <ListBox Classes="chips" Margin="0,0,0,10" AutomationProperties.AutomationId="RibbonEditor_Sections"
                                      ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}">
                                 <ListBox.ItemTemplate>
@@ -202,18 +204,20 @@
 
                             <!-- Colours: one picker, pointed at the icon-and-text, background or border colour. -->
                             <Grid Grid.Row="1" ColumnDefinitions="*,20,170" IsVisible="{Binding IsColoursSection}">
-                                <StackPanel>
-                                    <ListBox Classes="chips" Margin="0,0,0,8" AutomationProperties.AutomationId="RibbonEditor_Slots"
-                                             ItemsSource="{Binding Slots}" SelectedItem="{Binding SelectedSlot}">
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:IRibbonEditorChoice">
-                                                <TextBlock Text="{Binding Name}"/>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
-                                    <vcc:ColorPicker AutomationPrefix="RibbonEditor_Colour" Value="{Binding SelectedColour, Mode=TwoWay}"
-                                                     DefaultColor="{Binding SlotDefaultColor}" BaselineKey="{Binding ColourBaseline}"/>
-                                </StackPanel>
+                                <ScrollViewer x:Name="ColoursScroll" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel>
+                                        <ListBox Classes="chips" Margin="0,0,0,8" AutomationProperties.AutomationId="RibbonEditor_Slots"
+                                                 ItemsSource="{Binding Slots}" SelectedItem="{Binding SelectedSlot}">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:IRibbonEditorChoice">
+                                                    <TextBlock Text="{Binding Name}"/>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                        <vcc:ColorPicker AutomationPrefix="RibbonEditor_Colour" Value="{Binding SelectedColour, Mode=TwoWay}"
+                                                         DefaultColor="{Binding SlotDefaultColor}" BaselineKey="{Binding ColourBaseline}"/>
+                                    </StackPanel>
+                                </ScrollViewer>
 
                                 <StackPanel Grid.Column="2">
                                     <StackPanel IsVisible="{Binding IsBorderSlot}" Margin="0,0,0,12">

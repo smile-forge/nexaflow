@@ -72,13 +72,13 @@ public sealed class RegistryPageRegistration(IShellServices shell) : IPageRegist
     {
         var crumbs = segments.Select((seg, i) =>
         {
-            var capturedPath = seg.Path;
-            var isLast = i == segments.Count - 1;
-            return new BreadcrumbSegment
-            {
-                Label    = seg.Label,
-                Navigate = isLast ? null : () => vm.NavigateTo(capturedPath),
-            };
+            var crumb = CrumbTo(vm, seg.Label, seg.Path);
+            if (i == segments.Count - 1) crumb.Navigate = null;   // where the page already is
+            // A tab rooted at a key stays at or below it, so that key's crumb offers nothing beside it.
+            if (RegistryKeyPath.TryParse(seg.Path, out var key) && (i > 0 || key.IsHive))
+                crumb.SiblingsReader = ct => Task.Run<IReadOnlyList<BreadcrumbSegment>>(
+                    () => [.. RegistryKeyReader.KeysBeside(key).Select(beside => CrumbTo(vm, beside.Label, beside.FullPath))], ct);
+            return crumb;
         }).ToList();
 
         var leaf = segments[^1].Label;
@@ -88,4 +88,7 @@ public sealed class RegistryPageRegistration(IShellServices shell) : IPageRegist
         page.Breadcrumbs.Clear();
         foreach (var c in crumbs) page.Breadcrumbs.Add(c);
     }
+
+    private static BreadcrumbSegment CrumbTo(RegistryViewModel vm, string label, string path) =>
+        new() { Label = label, Path = path, Navigate = () => vm.NavigateTo(path) };
 }

@@ -13,7 +13,7 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 /// opened straight to its tab with <c>--openTab WindowsRegistry</c>.
 /// <para>
 /// The app writes nothing to the registry here: the two keys a search finds are planted under HKCU by the journey itself, and taken
-/// away after. A search walks the hive and the chip steps the tree through what it found; the tab pinned to the ribbon makes a button
+/// away after. A search walks the hive and the chip steps the tree through what it found; the ▾ after a crumb goes to a key beside it; the tab pinned to the ribbon makes a button
 /// that opens a tab rooted at its key, which searches only under it, and the button is deleted again. The hive selector, the key tree and the value list are exercised; Export and
 /// Import are present-checked but never pressed (both raise a file picker, and Import writes the .reg it is given). Each
 /// context menu is opened and every item it offers is present-checked; only the items that just ask are pressed — New Key
@@ -97,8 +97,23 @@ public class RegistryJourneyTests : UiJourneyTestBase
         var first = ShownMark();
         Check("The tree is taken to the first, its value on screen", () => first is not null);
         CheckDoes("Next takes it to the other", "Registry_SearchNext", () => WaitForFs(() => ShownMark() is { } shown && shown != first, 5));
-        if (ShownMark() != DeepMark) CheckInvoke("Previous goes back to Deep", "Registry_SearchPrevious");
-        Check("Deep is on screen", () => WaitForFs(() => ShownMark() == DeepMark, 5));
+        if (ShownMark() != FarMark) CheckInvoke("Previous goes back to Far", "Registry_SearchPrevious");
+        Check("Far is on screen", () => WaitForFs(() => ShownMark() == FarMark, 5));
+
+        // ── Sideways: the ▾ after a crumb lists the keys at its level, its own chosen, and the arrow keys and Enter go to another ──
+        Check("The ▾ after Far's crumb lists the keys beside it", () =>
+            PressNth("Breadcrumb_Siblings", -1) && WaitFor(() => FindInAppWindows("Breadcrumb_SiblingList")?.FindFirstDescendant(cf => cf.ByName("NexaflowJourney")), 5) is not null);
+        Check("Up and Enter go to the key above it in the list", () =>
+        {
+            PressKey(VirtualKeyShort.UP);
+            PressKey(VirtualKeyShort.RETURN);
+            return WaitForFs(() => WaitForId("Chrome_BreadcrumbBar", 1)?.FindFirstDescendant(cf => cf.ByName("NexaflowJourney")) is not null && ShownMark() is null, 5);
+        });
+        Check("The search still steps from there, on to Deep", () =>
+        {
+            for (var step = 0; step < 2 && ShownMark() != DeepMark; step++) { PressNth("Registry_SearchNext", 0); WaitForFs(() => ShownMark() is not null, 3); }
+            return ShownMark() == DeepMark;
+        });
 
         // ── Pinned from the tab's menu: re-rooted at Deep, a ribbon button that opens a tab rooted there, searching only under it ──
         Check("The tab's menu pins it to the ribbon", () =>
@@ -111,6 +126,7 @@ public class RegistryJourneyTests : UiJourneyTestBase
         // A button whose page is open brings that tab forward, so the tab is closed first: the button has to make it again.
         CheckDoes("The pinned tab is closed", "CloseTab_WindowsRegistry", () => WaitForFs(() => CountOf("TabItem_WindowsRegistry") == 0, 5));
         CheckDoes("The ribbon button opens it again", PinnedButton, () => WaitForFs(() => CountOf("TabItem_WindowsRegistry") == 1, 10));
+        Check("where Deep's crumb has no ▾: the tab stays at or below it", () => CountOf("Breadcrumb_Siblings") == 0);
         Check("Rooted at Deep", () =>
             WaitForFs(() => WaitForId("Registry_KeyTree", 1)?.FindFirstDescendant(cf => cf.ByName(@"HKCU\" + DeepKey)) is not null, 10));
         Check("A search there finds only the key under it", () =>

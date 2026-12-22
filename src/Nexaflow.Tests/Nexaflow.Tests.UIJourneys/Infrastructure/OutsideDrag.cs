@@ -33,6 +33,15 @@ internal static class OutsideDrag
     public static DragDropEffects Words(Point from, Point to, string text)
         => Carry(() => new DataObject(DataFormats.UnicodeText, text), from, to, DragDropEffects.Copy | DragDropEffects.Move);
 
+    /// <summary>A link, offered as a browser offers one: its address in Windows' own format, and as words.</summary>
+    public static DragDropEffects Link(Point from, Point to, string address)
+        => Carry(() =>
+        {
+            var data = new DataObject(DataFormats.UnicodeText, address);
+            data.SetData("UniformResourceLocatorW", new System.IO.MemoryStream(System.Text.Encoding.Unicode.GetBytes(address + '\0')));
+            return data;
+        }, from, to, DragDropEffects.Copy | DragDropEffects.Link);
+
     /// <summary>A file that is only its content, offered as a mail's attachment is.</summary>
     public static DragDropEffects Attachment(Point from, Point to, string name, byte[] content)
         => Carry(() =>

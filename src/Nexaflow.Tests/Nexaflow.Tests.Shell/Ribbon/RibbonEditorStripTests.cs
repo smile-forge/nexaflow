@@ -44,11 +44,11 @@ public class RibbonEditorStripTests
         });
 
     /// <summary>The editor shown on the shell's application and theme, and its strip.</summary>
-    private static (Window Window, ListBox Strip) Show(RibbonEditorViewModel editor)
+    private static (Window Window, ListBox Strip) Show(RibbonEditorViewModel editor, double height = 800)
     {
         new ThemeManager(Application.Current!).Apply(ThemeOption.Dark);
         var view   = new RibbonEditor { DataContext = editor };
-        var window = new Window { Width = 1200, Height = 800, Content = view };
+        var window = new Window { Width = 1200, Height = height, Content = view };
         window.Show();
         Settle(window);
         var strip = view.GetVisualDescendants().OfType<ListBox>()
@@ -103,6 +103,36 @@ public class RibbonEditorStripTests
             Settle(window);
             Assert.AreEqual(0, editor.Cards.IndexOf(chat));
             Assert.AreSame(chat, strip.SelectedItem);
+        }
+        finally { window.Close(); }
+    });
+
+    /// <summary>The colours are the tallest section: whole above the footer in a window of the usual height, and in the smallest the shell
+    /// allows scrolled within the room left, never drawn over the footer or pushing it out of the window.</summary>
+    [TestMethod]
+    [CoversNode("ribbon-editor-colourpicker")]
+    [DataRow(880.0, true)]
+    [DataRow(600.0, false)]
+    public void TheColours_StayAboveTheFooter(double height, bool whole) => HeadlessShell.Run(() =>
+    {
+        var editor      = Editor();
+        var (window, _) = Show(editor, height);
+        try
+        {
+            editor.Selected        = editor.Cards[0];
+            editor.SelectedSection = editor.Sections.Single(section => section.AutomationId == "RibbonEditor_SectionColours");
+            Settle(window);
+
+            double Bottom(Control control) => control.TranslatePoint(new Point(0, control.Bounds.Height), window)!.Value.Y;
+            Control Known(string id) => window.GetVisualDescendants().OfType<Control>().First(control => AutomationProperties.GetAutomationId(control) == id);
+
+            var done   = Known("RibbonEditor_Done");
+            var footer = done.TranslatePoint(default, window)!.Value.Y;
+            Assert.IsTrue(Bottom(done) <= height, $"Done ends at {Bottom(done)}, in a window {height} high");
+
+            var shown = window.GetVisualDescendants().OfType<ScrollViewer>().Single(scroll => scroll.Name == "ColoursScroll");
+            Assert.IsTrue(Bottom(shown) <= footer, $"the colours end at {Bottom(shown)}, over the footer at {footer}");
+            if (whole) Assert.IsTrue(shown.Extent.Height <= shown.Viewport.Height + 0.5, $"{shown.Extent.Height} of colours in {shown.Viewport.Height}");
         }
         finally { window.Close(); }
     });

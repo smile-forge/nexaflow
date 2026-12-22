@@ -23,20 +23,10 @@ identity_Color
 identity_Delete
 identity_Icon
 identity_Name
-
-
-
 # src/Nexaflow.Shell/Controls/AiAbilityGridControl.axaml
 # A column's remove button is collapsed on the None column, and None is the only column until a provider is
 # configured with a real key — which a journey's throwaway config does not have.
 AiGrid_RemoveColumn
-
-
-
-
-
-
-
 # src/Nexaflow.Shell/Windows/NexaWindow.axaml
 Chrome_NotificationsPanel
 
@@ -45,30 +35,10 @@ PlaceholderPage
 PlaceholderPage_Detail
 PlaceholderPage_Headline
 
-# src/Nexaflow.Shell/Windows/SetupWizardWindow.axaml
-WizardBackButton
-
-
-
-
-
-
-
-
-
-
-
-
 # src/Nexaflow.Features/Nexaflow.Features.Images/Views/ImageContextPreview.xaml
 ImageContextPreview
-
-
-
 # src/Nexaflow.Features/Nexaflow.Features.Network/Views/DevicePanel.xaml
 Net_PanelTabs
-
-
-
 # src/Nexaflow.Features/Nexaflow.Features.ProductManager/Graph/Views/GraphView.axaml
 # The cap note says something only past 700 nodes, and the rail is a Border, which UI Automation does not resolve by id.
 Graph_CapNote
@@ -87,13 +57,6 @@ Projects_Detail_Upgrade
 # src/Nexaflow.Features/Nexaflow.Features.Projects/Views/ProjectsView.axaml
 Projects_DisabledPlaceholder
 Projects_Refresh
-
-
-
-
-
-
-
 # src/Nexaflow.Features/Nexaflow.Features.Video/Views/VideoTransportBar.axaml
 # The CC button shows only when the file has text tracks; the corpus clip is a 24-byte container that decodes
 # nothing, so it cannot be reached.
@@ -101,8 +64,6 @@ Video_Subtitles
 
 # src/Nexaflow.Features/Nexaflow.Features.Video/Views/VideoView.axaml
 # Scene-strip thumbnails are built from decoded keyframes, which the undecodable corpus clip never yields.
-
-
 # src/Nexaflow.Features/Nexaflow.Features.WindowsApps/Views/AppAdvancedOptionsPane.axaml
 # The status line reports an operation, and every operation changes the machine; the drive picker and Move show only on
 # a PC with a second drive that can hold apps, which the journey machine cannot be relied on to have.
@@ -115,10 +76,6 @@ WindowsApps_MoveVolume
 # record — neither of which a journey machine can be relied on to have — and both change the machine.
 WindowsApps_Modify
 WindowsApps_RemoveFromList
-
-
-
-
 # src/Nexaflow.Features/Nexaflow.Features.Code/Views/CodeView.axaml
 
 Editor_UnsavedIndicator
@@ -170,10 +127,6 @@ Conversation_ToolBatchExpand
 # elevation — a UAC prompt no journey can answer. The initial Load handles is checked for in ProcessesJourneyTests.
 ProcessDetail_LoadModulesAdmin
 ProcessDetail_ReloadHandles
-
-
-
-
 # src/Nexaflow.Shell/Windows/NexaWindow.axaml
 # Transient, event-driven chrome: the notification rows and the toast exist only while something has raised
 # them. Reaching them means a journey that first provokes the event — a queued background task — rather than
@@ -184,10 +137,6 @@ Notif_ItemAction
 # Shown only while a request is already in flight and another is typed behind it, which needs a configured
 # provider to produce the first one.
 AiBar_Queue
-
-
-
-
 # src/Nexaflow.Features/Nexaflow.Features.Projects/Views/ProjectDetailView.axaml
 # Stamped per acceptance-criterion row, and the seeded Alpha project has no criteria — nor is the Add
 # button present on the Details tab for it, so the criteria section wants project state the UI fixture does

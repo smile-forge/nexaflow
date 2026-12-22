@@ -62,6 +62,7 @@ public class ShellJourneyTests : OptionsOverlayJourney
     [JourneyCovers("node:chrome-tab-overflow")]
     [JourneyCovers("node:chrome-breadcrumb-display")]
     [JourneyCovers("node:chrome-titlebar")]
+    [JourneyCovers("node:chrome-topbar")]
     [JourneyCovers("node:opt-save-validate")]
     [JourneyCovers("node:ribbon-icon-picker")]
     [JourneyCovers("node:messages-workspace-tag")]
@@ -79,7 +80,7 @@ public class ShellJourneyTests : OptionsOverlayJourney
         RunStep("the help pane opens beside the page, searches, points at a control and closes", HelpPane);
         RunStep("Options refuses a path that is not there, and a ribbon button takes an icon from the picker", OptionsAndTheRibbon);
         RunStep("a workspace added and removed", AWorkspaceAddedAndRemoved);
-    RunStep("the theme changed, and changed back", TheThemeChanged);
+        RunStep("the theme changed, and changed back", TheThemeChanged);
         RunStep("the language changed restarts the window in it, and changed back", TheLanguageChanged);
         AssertJourney();
     }
