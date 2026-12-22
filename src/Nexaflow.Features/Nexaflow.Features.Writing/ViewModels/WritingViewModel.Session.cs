@@ -28,6 +28,9 @@ public sealed partial class WritingViewModel
     /// <summary>Whether the surfaces take no writing: outside editing, and while the file is written.</summary>
     public bool IsReadOnly => !IsEditing || IsBusy;
 
+    /// <summary>Whether the page offers editing at all: not of a kind of document it only reads (<see cref="IWritingFormat.CanBeEdited"/>).</summary>
+    public bool OffersEditing => Format.CanBeEdited;
+
     /// <summary>Raised whenever <see cref="IsDirty"/> changes, so the page registration can mark the tab.</summary>
     public event Action<bool>? DirtyChanged;
 
@@ -82,7 +85,7 @@ public sealed partial class WritingViewModel
         else await EnsureEditingAsync();
     }
 
-    private bool CanToggleEditing => !IsBusy;
+    private bool CanToggleEditing => OffersEditing && !IsBusy;
 
     /// <summary>
     /// Starts editing, from the file as it now is: one changed since it was read is read again first. Nothing is held while it is edited, so
@@ -90,7 +93,7 @@ public sealed partial class WritingViewModel
     /// </summary>
     internal async Task EnsureEditingAsync()
     {
-        if (IsEditing) return;
+        if (IsEditing || !OffersEditing) return;
 
         if (_session.ChangedSinceRead) await ReloadAsync();
 

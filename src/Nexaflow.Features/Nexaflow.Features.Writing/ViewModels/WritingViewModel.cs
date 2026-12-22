@@ -393,7 +393,7 @@ public sealed partial class WritingViewModel : ObservableObject, IPageViewModel,
         FolderMoved(folder);
         Counted();
 
-        if (text is null || DraftFolder is not null) IsEditing = true;
+        if (OffersEditing && (text is null || DraftFolder is not null)) IsEditing = true;
 
         await WatchAsync();
     }
@@ -698,7 +698,7 @@ public sealed partial class WritingViewModel : ObservableObject, IPageViewModel,
         var units = Units;
         var unit  = Format.Unit.Named();
         var dirty = IsDirty ? " (unsaved changes)" : string.Empty;
-        var editing = IsEditing ? "being edited" : "read-only until editing starts";
+        var editing = IsEditing ? "being edited" : OffersEditing ? "read-only until editing starts" : "read-only: this kind of document cannot be edited here";
 
         var sb = new StringBuilder();
         sb.Append($"{Format.DisplayName} document '{FileName}' at '{FilePath}'{dirty}, {editing}. ");

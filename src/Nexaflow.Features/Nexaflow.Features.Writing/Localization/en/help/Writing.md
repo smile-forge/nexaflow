@@ -15,6 +15,7 @@ outline, what the footer counts — come from that kind.
   [Show me](locate:Writing_Edit)
 - **Stop editing** — press **Edit** again. If you have changes you haven't saved, you're asked first; saying yes puts the
   file back as it is on disk.
+- **Word documents are only for reading.** A [Word](help:Docx) document has no **Edit** button.
 - **New documents and drafts** — a document that isn't on disk yet, or one made for you such as a summary, opens ready to
   write in.
 

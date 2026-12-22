@@ -18,7 +18,9 @@ namespace Nexaflow.Features.Writing.ClientTools;
 internal static class WritingFormattingTools
 {
     public static IReadOnlyList<IClientTool> For(WritingViewModel vm) =>
-    [
+        vm.OffersEditing ? [ListFormatting(vm), ApplyFormatting(vm), SelectText(vm)] : [SelectText(vm)];
+
+    private static IClientTool ListFormatting(WritingViewModel vm) =>
         new DelegateClientTool(
             "list_formatting",
             "List the formatting the page's toolbar offers where the caret stands, or over what is picked out: each control's id, what it is called, " +
@@ -28,8 +30,9 @@ internal static class WritingFormattingTools
             ToolSafety.SafeOperation,
             async (_, _) => await vm.FormatFromToolAsync(ribbon => ribbon is null
                 ? ToolResult.Ok("no formatting", "The page offers no formatting where the caret stands.")
-                : ToolResult.Ok($"{ribbon.Controls.Count} formatting control(s)", Listed(ribbon)))),
+                : ToolResult.Ok($"{ribbon.Controls.Count} formatting control(s)", Listed(ribbon))));
 
+    private static IClientTool ApplyFormatting(WritingViewModel vm) =>
         new DelegateClientTool(
             "apply_formatting",
             "Set one control of the formatting toolbar over what is picked out, or the word the caret stands in, as using it by hand does: a button " +
@@ -49,12 +52,13 @@ internal static class WritingFormattingTools
 
                 return await vm.FormatFromToolAsync(ribbon => Apply(vm, ribbon, control.Trim(), value));
             },
-            parallelizable: false),
+            parallelizable: false);
 
+    private static IClientTool SelectText(WritingViewModel vm) =>
         new DelegateClientTool(
             "select_text",
-            "Pick out words of the document, as dragging across them does, so that the formatting tools act on them: the nth match of the text or " +
-            "regular expression, or the whole document with all=true. Changes only what is picked out, and shows the match.",
+            "Pick out words of the document, as dragging across them does" + (vm.OffersEditing ? ", so that the formatting tools act on them" : "") +
+            ": the nth match of the text or regular expression, or the whole document with all=true. Changes only what is picked out, and shows the match.",
             [
                 new ClientToolParameter("query", "Text or regular expression to pick out. Not needed with all=true.", Required: false),
                 new ClientToolParameter("occurrence", "Which match, counting from 1 (default 1).", Required: false, Type: "number"),
@@ -78,8 +82,7 @@ internal static class WritingFormattingTools
                 return picked is { } words
                     ? ToolResult.Ok($"selected '{query}' {occurrence}", $"Picked out match {occurrence} of {count}: \"{words}\".")
                     : ToolResult.Error($"There are only {count} match(es) of '{query}'; asked for the {occurrence}.");
-            }),
-    ];
+            });
 
     /// <summary>Each control on a line: id, name, kind, what the document says now and what it takes.</summary>
     private static string Listed(ContentRibbon ribbon)

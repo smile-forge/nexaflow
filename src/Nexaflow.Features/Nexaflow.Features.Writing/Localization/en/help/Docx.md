@@ -1,7 +1,8 @@
 # Word documents
 
 A Word document — a `.docx` file, or a `.dotx` template — opens on a [Writing](help:Writing) page laid out on its pages as Word
-lays it out, and you can write in it there. A document or template carrying macros (`.docm`, `.dotm`) is not opened.
+lays it out, for you to read. Word documents are a preview: they can't be edited here, and a page may differ from Word's in
+places. A document or template carrying macros (`.docm`, `.dotm`) is not opened.
 
 ---
 
@@ -46,20 +47,13 @@ lays it out, and you can write in it there. A document or template carrying macr
 - Fonts embedded in the document are not used; the nearest font on this machine stands in.
 - Macros are never run.
 
-## Writing in it
-- Press **Edit** to write in the document, as on any Writing page. [Show me](locate:Writing_Edit)
-- What you type takes the look of the words around it. `Enter` starts a new paragraph set like the one you were in;
-  `Backspace` at a paragraph's start joins it to the one before; `Tab` types a tab.
-- `Ctrl`+`B` makes the words picked out bold, and back again.
-- Deleting what is picked out across paragraphs joins them.
-- Everything you don't touch stays exactly as the file had it: its styles, headers, footers, pictures, charts and anything
-  else the page doesn't let you change are saved unchanged.
-- **Save** packs the document back up as a Word document, so Word opens it as you left it. A document with macros is saved as
-  one, and a template as a template.
+## Reading only
+- A Word document has no **Edit** button: nothing you press or drag changes it.
+- **Save as** writes a copy of it to a file you choose, and a template can be saved as a template or as a document.
+  [Show me](locate:Writing_SaveAs)
 
 ## The assistant
-- The assistant reads the document a paragraph at a time, as it reads, never its markup, and writes a paragraph as you
-  would.
+- The assistant reads the document a paragraph at a time, as it reads, never its markup. It can't change it.
 
 ## The footer
 - The footer counts the document's words and paragraphs, and gives the size of the file.
