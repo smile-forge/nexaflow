@@ -23,7 +23,7 @@ namespace Nexaflow.Tests.UIJourneys.UxJourneys;
 /// </summary>
 [TestClass]
 [TestCategory("UI")]
-[CoversNode("windows-file-system")]
+[CoversNode("win-file-system")]
 public class FileBrowsingSettingsJourneyTests : OptionsOverlayJourney
 {
     /// <summary>Smart's row for the five files named alike, as it names the stack.</summary>
