@@ -334,11 +334,13 @@ internal sealed class DocxBlocks(StageMemory? memory = null) : IAstStage
                 break;
             case DocxRow row:
                 facts.Add(row.Look);
+                facts.Add((row.Rule, row.Under));
                 break;
             case DocxCell cell:
                 facts.Add(cell.Look);
                 facts.Add(cell.Table);
                 facts.Add((cell.Column, cell.Span, cell.Down));
+                facts.Add(cell.Edges);
                 break;
             case IDocxWorkedOut worked:
                 facts.Add(worked.WorkedOut);

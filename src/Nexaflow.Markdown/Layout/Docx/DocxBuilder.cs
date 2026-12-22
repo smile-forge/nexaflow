@@ -413,11 +413,11 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
         {
             tops[index] = tall + Margin;
             wide = Math.Max(wide, pages[index].Width + (2 * Margin));
-            tall += pages[index].Height + (2 * Margin);
+            tall += pages[index].Stacked + (2 * Margin);
         }
 
         // The pages not poured stand as tall as the last poured.
-        if (unpoured > 0) tall += unpoured * (pages[^1].Height + (2 * Margin));
+        if (unpoured > 0) tall += unpoured * (pages[^1].Stacked + (2 * Margin));
 
         var build = new LayoutBuilder(Medium, (pages.Count / PageRuns.RunLength) + 2);
         // The pages stand for the whole document: what is picked out anywhere in it is a stretch of it, and nothing past it.
@@ -558,7 +558,7 @@ public sealed class DocxBuilder(ContentReading reading, EditState state, LayoutS
         for (var index = 0; index < pages.Count; index++)
         {
             held[index] = Held(pages[index], headers, sections, notes);
-            var (from, to) = (tall, tall + pages[index].Height + (2 * Margin));
+            var (from, to) = (tall, tall + pages[index].Stacked + (2 * Margin));
             if (from < reach.Bottom && to > reach.Top)
             {
                 seen[index] = true;

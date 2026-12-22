@@ -11,13 +11,13 @@ namespace Nexaflow.Features.Writing.Docx;
 
 /// <summary>
 /// A Word document, as the Writing page opens it: drawn as Word lays it out on its pages — its styles, lists, tables, pictures, shapes,
-/// charts, diagrams and equations, its headers and footers — and written in place, the words typed spelled as WordprocessingML spells them
-/// and everything nobody types by hand left as it was. It is a package, worked on unpacked and packed again on every save; it has one view,
-/// since its markup is not worth writing by hand, and an outline of its headings.
+/// charts, diagrams and equations, its headers and footers — to be read, not written in (<see cref="CanBeEdited"/>). It is a package, worked
+/// on unpacked and packed again where it is saved; it has one view, since its markup is not worth writing by hand, and an outline of its
+/// headings.
 /// </summary>
 [Subfeature("writing", FormatId,
     DisplayName = "Word document (DOCX)",
-    Description = "Word documents (*.docx), drawn as Word lays them out on their pages and written in place.",
+    Description = "Word documents (*.docx), drawn as Word lays them out on their pages, to read.",
     Order = 2)]
 public sealed class DocxWritingFormat : IWritingFormat
 {
@@ -60,6 +60,9 @@ public sealed class DocxWritingFormat : IWritingFormat
 
     /// <summary>No: what is typed is words among markup, never the source as a whole.</summary>
     public bool WritesAsTyped => false;
+
+    /// <summary>No: Word documents are a preview, opened to be read. Writing in one works, and is held to by its tests, which ask for it here.</summary>
+    public bool CanBeEdited { get; init; }
 
     /// <summary>As written: the text is the package's parts as they are, every character kept.</summary>
     public WritingLineEnds LineEnds => WritingLineEnds.AsWritten;

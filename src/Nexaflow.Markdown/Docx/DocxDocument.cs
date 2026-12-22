@@ -120,6 +120,12 @@ internal sealed record DocxSettings
     /// </summary>
     public int CompatibilityMode { get; init; } = 12;
 
+    /// <summary>
+    /// Whether the space after a paragraph and the space before the next both stand between them, rather than the larger of the two
+    /// (<c>w:doNotUseHTMLParagraphAutoSpacing</c>).
+    /// </summary>
+    public bool AddsParagraphSpacing { get; init; }
+
     /// <summary>Whether Word hyphenates words where a line ends inside them (<c>w:autoHyphenation</c>).</summary>
     public bool AutoHyphenation { get; init; }
 
@@ -180,6 +186,8 @@ internal sealed record DocxSettings
                     break;
 
                 case "compat":
+                    read = read with { AddsParagraphSpacing = DocxValues.Switch(setting.Child(DocxSpaces.W, "doNotUseHTMLParagraphAutoSpacing")) == true };
+
                     foreach (var compat in setting.Elements(DocxSpaces.W, "compatSetting"))
                         if (compat.Attribute(DocxSpaces.W, "name") == "compatibilityMode" && DocxValues.Integer(compat.Attribute(DocxSpaces.W, "val")) is { } mode)
                             read = read with { CompatibilityMode = mode };

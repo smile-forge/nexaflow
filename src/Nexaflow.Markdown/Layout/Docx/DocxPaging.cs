@@ -318,7 +318,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         if (asked is null) return false;
 
         var top = pageMargin;
-        for (var at = 0; at < kept.Pages.Count - 1; at++) top += kept.Pages[at].Height + (2 * pageMargin);
+        for (var at = 0; at < kept.Pages.Count - 1; at++) top += kept.Pages[at].Stacked + (2 * pageMargin);
         if (top <= asked.Bottom) return false;
 
         var start = sections[stopped.Section].Blocks[stopped.Block].Start;
@@ -361,7 +361,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
     private double Top()
     {
         if (_measured > _pages.Count - 1) (_tall, _measured) = (0, 0);
-        for (; _measured < _pages.Count - 1; _measured++) _tall += _pages[_measured].Height + (2 * pageMargin);
+        for (; _measured < _pages.Count - 1; _measured++) _tall += _pages[_measured].Stacked + (2 * pageMargin);
 
         return _tall + pageMargin;
     }
@@ -565,9 +565,13 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         var lines = DocxBlockLaying.Lines(below.Tree!);
         if (lines.Count == 0) return false;
 
-        var top = _y + (_natural && AtTop ? 0 : Before((DocxParagraph)below.Node, null, first: false));
+        var paragraph = (DocxParagraph)below.Node;
+        var before = _natural && AtTop ? 0 : Before(paragraph, null, first: false, types.Facts.Settings);
+        var top = _y + before;
         var first = lines[0];
-        if (_framing.Dropped(cap.LaidFrom, frame, (ColumnX, ColumnWidth), top, first.Height, DocxBlockLaying.Baseline(first.Line.Tree), story) is not { } framed) return false;
+        var stood = new DocxParagraphPlace(_y, before, After(paragraph, null)).Stood(first.Line.Tree, top, first.Height, first: true, last: lines.Count == 1);
+        var baseline = stood - top + DocxBlockLaying.Baseline(first.Line.Tree);
+        if (_framing.Dropped(cap.LaidFrom, frame, (ColumnX, ColumnWidth), top, first.Height, baseline, story) is not { } framed) return false;
 
         this.PutDown(framed, [cap]);
         return true;
@@ -599,14 +603,17 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         return null;
     }
 
-    /// <summary>The space a paragraph leaves above it, in device-independent pixels — none against one of its own style where it says so.</summary>
-    public static double Before(DocxParagraph paragraph, DocxParagraph? above, bool first)
+    /// <summary>
+    /// The space before <paramref name="paragraph"/> that <paramref name="above"/> has not left already, in pixels: between two paragraphs stands the larger
+    /// of the one's space after and the other's before, not both unless <paramref name="settings"/> say so, and none on a side whose paragraph asks for none between it and its like.
+    /// </summary>
+    public static double Before(DocxParagraph paragraph, DocxParagraph? above, bool first, DocxSettings settings)
     {
         var look = paragraph.Look;
         if (look.ContextualSpacing == true && above is not null && above.Look.Style == look.Style) return 0;
-        if (look.BeforeAuto == true) return first ? 0 : DocxUnits.Dip(14);
 
-        return DocxUnits.Dip(look.Before ?? 0);
+        var asked = look.BeforeAuto == true ? first ? 0 : DocxUnits.Dip(14) : DocxUnits.Dip(look.Before ?? 0);
+        return above is null || settings.AddsParagraphSpacing ? asked : Math.Max(0, asked - After(above, paragraph));
     }
 
     /// <summary>The space a paragraph leaves below it — none against one of its own style where it says so.</summary>
@@ -625,7 +632,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         var laid = DocxBlockLaying.Lines(block.Tree!);
         var lines = laid;
         List<DocxResume>? resumes = null;
-        var before = Before(paragraph, above, first: false);
+        var before = Before(paragraph, above, first: false, types.Facts.Settings);
         var after = After(paragraph, below?.Node as DocxParagraph);
 
         if (look.PageBreakBefore == true && !AtTop) Next();
@@ -635,8 +642,10 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         var keptOff = new List<object>();
         void Around()
         {
-            this.KeepOffAnchored(block, _y + before, keptOff);
-            (lines, resumes) = this.Around(block, laid, _y + before);
+            // What it anchors stands from above the space before it, and its lines are fitted round what floats there too, from the top of its room:
+            // the space goes before its first line wherever that is moved to.
+            this.KeepOffAnchored(block, _y + before, _y, keptOff);
+            (lines, resumes) = this.Around(block, laid, _y, before);
         }
 
         void Moved()
@@ -653,7 +662,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
 
         // Kept whole, or kept with what follows: moved to the next page where it would not fit here and would there.
         var needed = before + (look.KeepLines == true ? whole : lines.Count > 0 ? lines[0].Height : 0);
-        if (look.KeepNext == true && below is not null) needed = before + whole + after + FirstOf(below);
+        if (look.KeepNext == true && below is not null) needed = before + whole + after + FirstOf(below, paragraph);
         if (!AtTop && needed > Room && needed <= _page!.Bottom - _page.Top) Moved();
 
         // A paragraph's first line is not left alone at the bottom of a page.
@@ -661,7 +670,10 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
 
         _y += before;
         var mark = (Lines: lines, Index: 0);
-        var top = _y;
+        var top = _y - before;
+
+        // Where what of the paragraph stands on the page being filled is put down, for its lines to be drawn on whole pixels as Word draws them.
+        var place = new DocxParagraphPlace(_y - before, before, after);
 
         for (var at = 0; at < lines.Count; at++)
         {
@@ -684,15 +696,17 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
                 mark.Index = at;
                 (line, _, height, breaks) = lines[at];
                 top = _y;
+                place = new DocxParagraphPlace(_y, 0, after);
             }
 
             _at = (_at.Section, _at.Block, at);
             if (Placing()) return;
 
-            var placed = new DocxPlaced(line, block, new LayoutPoint(ColumnX, _y));
-            _page!.Body.Add(placed);
-            Numbered(look, line.Tree);
-            Anchors(placed, top);
+            // Drawn where Word draws it, while where it falls — what it anchors, and what follows — goes on being measured exactly.
+            var stood = place.Stood(line.Tree, _y, height, first: at == 0, last: at == lines.Count - 1);
+            _page!.Body.Add(new DocxPlaced(line, block, new LayoutPoint(ColumnX, stood)));
+            Numbered(look, line.Tree, stood);
+            Anchors(new DocxPlaced(line, block, new LayoutPoint(ColumnX, _y)), top);
             Noted(line.Tree);
             _y += height;
             _natural = false;
@@ -710,6 +724,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
                 if (at + 1 < lines.Count) (lines, resumes) = this.Continued(block, lines, resumes, at + 1);
                 _natural = false;
                 mark.Index = at + 1;
+                place = new DocxParagraphPlace(_y, 0, after);
             }
         }
 
@@ -721,10 +736,9 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
     /// The lines of <paramref name="block"/>, a paragraph about to be put down <paramref name="top"/> down the page being filled: as it was laid where
     /// nothing floating on the page stands beside it, else set again round what does — with where each starts, where set again.
     /// </summary>
-    private (List<(LayoutMount Line, double Top, double Height, string? Breaks)> Lines, List<DocxResume>? Resumes) Around(DocxFlowBlock block,
-        List<(LayoutMount Line, double Top, double Height, string? Breaks)> laid, double top)
+    private (List<(LayoutMount Line, double Top, double Height, string? Breaks)> Lines, List<DocxResume>? Resumes) Around(DocxFlowBlock block, List<(LayoutMount Line, double Top, double Height, string? Breaks)> laid, double top, double before)
     {
-        var room = new DocxPageRoom(_page!.KeptOff, ColumnX, top);
+        var room = new DocxPageRoom(_page!.KeptOff, ColumnX, top, before);
         if (!room.Meets(ColumnWidth)) return (laid, null);
 
         return blocks.LinesAround(block, story, ColumnWidth, room, default) is { } set ? (set.Lines, set.Resumes) : (laid, null);
@@ -753,14 +767,14 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
     /// own lines are set, so they are set round it, as Word sets them: each drawing placed as its anchor's line in the paragraph as laid says, where
     /// that line falls on this page. Each drawing it keeps text off for is noted onto <paramref name="keptOff"/>, so the paragraph moving on takes it along.
     /// </summary>
-    private void KeepOffAnchored(DocxFlowBlock block, double top, List<object> keptOff)
+    private void KeepOffAnchored(DocxFlowBlock block, double linesTop, double paragraphTop, List<object> keptOff)
     {
         if (block.Tree is not { } tree || !DocxFloating.HoldsAnchors(tree)) return;
 
         _anchored.Clear();
-        DocxFloating.Anchored(block.Mounted(), new LayoutPoint(ColumnX, top), _anchored);
+        DocxFloating.Anchored(block.Mounted(), new LayoutPoint(ColumnX, linesTop), _anchored);
         foreach (var (part, drawing, line, x, cell) in _anchored)
-            if (line.Y < _page!.Bottom && _page.KeepOff(new DocxAnchorAt(part, drawing, line.Y, top, x, ColumnX, ColumnWidth, story, cell))) keptOff.Add(drawing);
+            if (line.Y < _page!.Bottom && _page.KeepOff(new DocxAnchorAt(part, drawing, line.Y, paragraphTop, x, ColumnX, ColumnWidth, story, cell))) keptOff.Add(drawing);
     }
 
     /// <summary>The lines counted so far where the section numbers them, and whether any section before has.</summary>
@@ -768,11 +782,11 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
     private bool _numbered;
 
     /// <summary>
-    /// Counts a line of the body just placed, where its section numbers lines and its paragraph is not left out, and numbers it where the count
+    /// Counts a line of the body just placed <paramref name="top"/> down the page, where its section numbers lines and its paragraph is not left out, and numbers it where the count
     /// is one the section shows: to the left of the column, the section's distance off, on the line's baseline. Tables, headers, footers, notes
     /// and text boxes are not counted, as Word counts them.
     /// </summary>
-    private void Numbered(DocxParagraphLook look, LayoutTree line)
+    private void Numbered(DocxParagraphLook look, LayoutTree line, double top)
     {
         if (_page!.Section.LineNumbers is not { } numbering || look.SuppressLineNumbers == true) return;
 
@@ -780,7 +794,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         if (_lineNumber % numbering.Every != 0) return;
 
         _page.Numbered.Add((_lineNumber.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                            new LayoutPoint(ColumnX - DocxUnits.Dip(numbering.Distance), _y + DocxBlockLaying.Baseline(line))));
+                            new LayoutPoint(ColumnX - DocxUnits.Dip(numbering.Distance), top + DocxBlockLaying.Baseline(line))));
     }
 
     /// <summary>
@@ -883,12 +897,12 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
     }
 
     /// <summary>How tall the first thing of <paramref name="block"/> is — its first line, or its first row — with the space above it.</summary>
-    private static double FirstOf(DocxFlowBlock block)
+    private double FirstOf(DocxFlowBlock block, DocxParagraph? above)
     {
         if (block.Node is DocxParagraph paragraph)
         {
             var lines = DocxBlockLaying.Lines(block.Tree!);
-            return Before(paragraph, null, first: false) + (lines.Count > 0 ? lines[0].Height : 0);
+            return Before(paragraph, above, first: false, types.Facts.Settings) + (lines.Count > 0 ? lines[0].Height : 0);
         }
 
         if (block.Table is { } table) return table.Rows.Count > 0 ? table.Rows[0].Height : 0;
@@ -921,7 +935,8 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         }
 
         if (Placing()) return;
-        if (from > 0 && from >= table.HeaderRows) top += Headed(rows, table, new LayoutPoint(x, top));
+        var lift = Lift(top);
+        if (from > 0 && from >= table.HeaderRows) top += Headed(rows, table, new LayoutPoint(x, top + lift));
 
         var (start, y) = (from > 0 ? _y : top, top);
         for (var at = from; at < rows.Count; at++)
@@ -935,11 +950,12 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
                 Next();
                 if (Placing()) return;
 
-                (start, y) = (_y, _y);
-                if (at >= table.HeaderRows) y += Headed(rows, table, new LayoutPoint(x, y));
+                (start, y, lift) = (_y, _y, Lift(_y));
+                if (at >= table.HeaderRows) y += Headed(rows, table, new LayoutPoint(x, y + lift));
             }
 
-            var placed = new DocxPlaced(rows[at], block, new LayoutPoint(x, y));
+            var place = new LayoutPoint(x, y + lift);
+            var placed = new DocxPlaced(rows[at], blocks.Stood(rows[at], place), block, place);
             _page!.Body.Add(placed);
             Anchors(placed, y);
             Noted(rows[at].Tree);
@@ -964,6 +980,9 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
             anchorTop = below;
 
         var box = DocxTableFloating.Box(placing, laid.TableWidth, laid.Height, _page, (ColumnX, ColumnWidth), anchorTop);
+
+        // One offset across is indented and hangs from where it is offset to, as a table in line does from the text; one aligned stands where that puts it.
+        if (placing.XAlign is null) box = new LayoutRect(box.X + laid.PastOffset, box.Y, box.Width, box.Height);
         if (table.Look.MayOverlap != false) return box;
 
         var floating = _page.KeepOffs.Where(kept => kept.Source is DocxTable).Select(kept => kept.KeepOff).ToList();
@@ -990,12 +1009,14 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         Close();
 
     var rows = block.Table!.Rows;
+    var lift = Lift(_y);
         var own = new HashSet<object>(ReferenceEqualityComparer.Instance);
         if (from > 0)
         {
             _at = (_at.Section, _at.Block, from);
             if (Placing()) return;
-            if (from >= table.HeaderRows) _y += Headed(rows, table, new LayoutPoint(ColumnX, _y));
+            lift = Lift(_y);
+            if (from >= table.HeaderRows) _y += Headed(rows, table, new LayoutPoint(ColumnX, _y + lift));
         }
 
         for (var at = from; at < rows.Count; at++)
@@ -1009,13 +1030,15 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
                 if (Placing()) return;
 
                 // The rows heading the table head every page it runs onto — copies, standing for nothing written, so the caret stays in the first.
-                if (at >= table.HeaderRows) _y += Headed(rows, table, new LayoutPoint(ColumnX, _y));
+                lift = Lift(_y);
+                if (at >= table.HeaderRows) _y += Headed(rows, table, new LayoutPoint(ColumnX, _y + lift));
                 _y = this.PastKeptOff(row, own);
             }
 
             if (Placing()) return;
 
-            var placed = new DocxPlaced(row, block, new LayoutPoint(ColumnX, _y));
+            var place = new LayoutPoint(ColumnX, _y + lift);
+            var placed = new DocxPlaced(row, blocks.Stood(row, place), block, place);
             _page!.Body.Add(placed);
             var kept = _page.KeepOffs.Count;
             Anchors(placed, _y);
@@ -1025,6 +1048,9 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
             _natural = false;
         }
     }
+
+    /// <summary>How far down from <paramref name="y"/>, where what of a table a page holds starts, its rows are drawn: they are counted from a whole pixel, as a paragraph's lines are.</summary>
+    private static double Lift(double y) => DocxStanding.Whole(y) - y;
 
     /// <summary>
     /// Where <paramref name="row"/> stands down the page being filled: where the pouring has come to, or below what floats there that it would meet —
@@ -1046,7 +1072,8 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         var tall = 0.0;
         for (var header = 0; header < table.HeaderRows && header < rows.Count; header++)
         {
-            _page!.Body.Add(new DocxPlaced(new LayoutMount(Heading(rows[header].Tree)), new LayoutPoint(at.X, at.Y + tall)));
+            var place = new LayoutPoint(at.X, at.Y + tall);
+            _page!.Body.Add(new DocxPlaced(new LayoutMount(Heading(blocks.Stood(rows[header], place))), place));
             tall += rows[header].Height;
         }
 
@@ -1078,7 +1105,8 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         if (block.Height > Room && !AtTop) Next();
         if (Placing()) return;
 
-        _page!.Body.Add(new DocxPlaced(block, new LayoutPoint(ColumnX, _y)));
+        var at = new LayoutPoint(ColumnX, _y);
+        _page!.Body.Add(new DocxPlaced(new LayoutMount(blocks.Stood(block.Tree!, at)), block, at));
         _y += block.Height;
         _natural = false;
     }
@@ -1177,7 +1205,7 @@ internal sealed class DocxPaging(DocxTypesetting types, DocxBlockLaying blocks, 
         var free = page.Bottom - reached;
         if (free <= 0) return;
 
-        var by = page.Section.VerticalAlign == "center" ? free / 2 : free;
+        var by = Math.Round(page.Section.VerticalAlign == "center" ? free / 2 : free);
         for (var at = 0; at < page.Body.Count; at++)
             page.Body[at] = page.Body[at] with { At = new LayoutPoint(page.Body[at].At.X, page.Body[at].At.Y + by) };
     }

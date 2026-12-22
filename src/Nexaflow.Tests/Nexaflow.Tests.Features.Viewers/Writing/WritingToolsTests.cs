@@ -98,6 +98,21 @@ public class WritingToolsTests
     });
 
     [TestMethod]
+    public void AnRtfDocumentBeingEdited_OffersTheClipboardWhereTheCaretStands() => AsyncPump.Run(async () =>
+    {
+        var vm = new WritingViewModel(new RtfWritingFormat(), Written("letter.rtf", Letter, Encoding.Latin1), Shell(), VirtualFileSystem.Instance);
+        try
+        {
+            await vm.Loaded;
+            var engine = PageEngines.Show(vm.Editor, vm.WrittenIn);
+            await vm.ToggleEditingCommand.ExecuteAsync(null);
+
+            CollectionAssert.Contains(engine.RibbonAtCaret()?.Controls.Select(control => control.Id).ToArray(), "paste", "so the page's formatting bar shows");
+        }
+        finally { vm.Release(); }
+    });
+
+    [TestMethod]
     [CoversNode("writing-ai-read-units")]
     public void AnRtfDocument_IsReadAsTheWordsItDraws_AParagraphAtATime() => AsyncPump.Run(async () =>
     {

@@ -115,49 +115,13 @@ internal sealed class FaceTables
     }
 
     /// <summary>
-    /// How far above and below its baseline WPF stands a line of the face, in ems — as DirectWrite measures a face: by the OS/2 table's
-    /// typographic ascender, descender and line gap where the face asks to be measured by them (its <c>USE_TYPO_METRICS</c> bit), and
-    /// otherwise by its Windows ascent and descent, with as line gap whatever its horizontal header's ascender, descender and gap reach
-    /// past them; by the horizontal header alone where it has no OS/2 table. The line gap is shared, half above the letters and half below.
+    /// How far above and below its baseline WPF stands a line of the face, in ems — as DirectWrite measures a face (<see cref="FontLineMetrics"/>),
+    /// the line gap shared, half above the letters and half below.
     /// </summary>
-    private static (double Ascent, double Descent)? Metrics(SkiaFace face)
-    {
-        var head = face.Table("head").Span;
-        if (!HeadFields.HasUnitsPerEm(head)) return null;
-
-        var em = (double)HeadFields.UnitsPerEm(head);
-        if (em == 0) return null;
-
-        (int Ascent, int Descent, int Gap)? horizontal = null;
-        var hhea = face.Table("hhea").Span;
-        if (HheaFields.HasLineGap(hhea))
-            horizontal = (HheaFields.Ascender(hhea), -HheaFields.Descender(hhea), HheaFields.LineGap(hhea));
-
-        var os2 = face.Table("OS/2").Span;
-        if (Os2Fields.HasWindowsMetrics(os2))
-        {
-            var typographic = (Os2Fields.Selection(os2) & Os2Fields.UseTypoMetrics) != 0;
-            var typoAscent = Os2Fields.TypoAscender(os2);
-            var typoDescent = -Os2Fields.TypoDescender(os2);
-
-            if (typographic && typoAscent + typoDescent > 0)
-                return Shared(typoAscent, typoDescent, Os2Fields.TypoLineGap(os2), em);
-
-            var winAscent = Os2Fields.WinAscent(os2);
-            var winDescent = Os2Fields.WinDescent(os2);
-            if (winAscent + winDescent > 0)
-            {
-                var past = horizontal is { } header ? Math.Max(0, header.Ascent + header.Descent + header.Gap - (winAscent + winDescent)) : 0;
-                return Shared(winAscent, winDescent, past, em);
-            }
-        }
-
-        return horizontal is { } only && only.Ascent + only.Descent > 0 ? Shared(only.Ascent, only.Descent, only.Gap, em) : null;
-    }
-
-    /// <summary>An ascent and descent with the line gap shared between them, half above and half below, in ems.</summary>
-    private static (double Ascent, double Descent) Shared(int ascent, int descent, int gap, double em) =>
-        ((ascent + (gap / 2.0)) / em, (descent + (gap / 2.0)) / em);
+    private static (double Ascent, double Descent)? Metrics(SkiaFace face) =>
+        FontLineMetrics.Read(face.Table("head").Span, face.Table("hhea").Span, face.Table("OS/2").Span) is { } line
+            ? (line.Ascent + (line.Gap / 2), line.Descent + (line.Gap / 2))
+            : null;
 
     /// <summary>What Avalonia measured of the face, where its own tables could not be read.</summary>
     private static (double Ascent, double Descent) Avalonia(GlyphTypeface glyphs)

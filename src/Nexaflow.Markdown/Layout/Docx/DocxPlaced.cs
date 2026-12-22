@@ -12,6 +12,8 @@ internal readonly record struct DocxPlaced
 {
     private readonly LayoutMount? _mount;
     private readonly DocxRowLaid? _row;
+
+    private readonly LayoutTree? _drawn;
     private readonly DocxFlowBlock? _block;
 
     /// <summary><paramref name="mount"/>, standing for what it names as it is, put down at <paramref name="at"/>.</summary>
@@ -29,10 +31,11 @@ internal readonly record struct DocxPlaced
         this.At = at;
     }
 
-    /// <summary><paramref name="row"/> of <paramref name="table"/> put down at <paramref name="at"/>.</summary>
-    public DocxPlaced(DocxRowLaid row, DocxFlowBlock table, LayoutPoint at)
+    /// <summary><paramref name="row"/> of <paramref name="table"/>, drawn as <paramref name="drawn"/>, put down at <paramref name="at"/>.</summary>
+    public DocxPlaced(DocxRowLaid row, LayoutTree drawn, DocxFlowBlock table, LayoutPoint at)
     {
         _row = row;
+        _drawn = drawn;
         _block = table;
         this.At = at;
     }
@@ -60,11 +63,11 @@ internal readonly record struct DocxPlaced
     public double Height => _row?.Height ?? this.Tree.Piece(0).Box.Height;
 
     /// <summary>The tree put down, as it was laid — its parts those of the reading it was laid from.</summary>
-    public LayoutTree Tree => _row?.Tree ?? _mount?.Tree ?? _block!.Tree!;
+    public LayoutTree Tree => _drawn ?? _mount?.Tree ?? _block!.Tree!;
 
     /// <summary>The tree mounted for the reading the page is put together from, finding each part it names as that reading has it.</summary>
     public LayoutMount Mount() =>
-        _row is not null ? _row.MountIn(_block!.Part)
+        _row is not null ? _row.MountIn(_block!.Part, _drawn!)
         : _mount is null ? _block!.Mounted()
         : _block is null ? _mount
         : _block.Restated(_mount);
