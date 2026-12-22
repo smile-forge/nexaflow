@@ -10,21 +10,21 @@ namespace Nexaflow.Session.Services;
 /// </summary>
 public sealed class WorkspaceConnections
 {
-    private readonly string _dir;
+    private readonly Func<string> _dir;
     private readonly ConfigManager _configuration;
     private readonly ISecretStore _secrets;
     private readonly ConnectionsConfig _config = new();
     private readonly Lock _gate = new();
 
-    /// <param name="dir">The workspace's folder.</param>
+    /// <param name="dir">The workspace's folder, asked at each read and save so a rename is followed.</param>
     /// <param name="configuration">The session's configuration, which the connections are read and saved through.</param>
     /// <param name="secrets">Where the connections' secrets are kept.</param>
-    public WorkspaceConnections(string dir, ConfigManager configuration, ISecretStore secrets)
+    public WorkspaceConnections(Func<string> dir, ConfigManager configuration, ISecretStore secrets)
     {
         _dir           = dir;
         _configuration = configuration;
         _secrets       = secrets;
-        configuration.LoadFrom(dir, _config, ConnectionsConfig.Name);
+        configuration.LoadFrom(dir(), _config, ConnectionsConfig.Name);
     }
 
     /// <summary>Every saved connection, in the order they were added.</summary>
@@ -92,5 +92,5 @@ public sealed class WorkspaceConnections
     /// <summary>Ids compare as the file system's location roots do, ignoring case.</summary>
     private static bool SameId(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
-    private void Persist() => _configuration.SaveTo(_dir, _config, ConnectionsConfig.Name);
+    private void Persist() => _configuration.SaveTo(_dir(), _config, ConnectionsConfig.Name);
 }

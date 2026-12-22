@@ -169,8 +169,8 @@ public sealed partial class Workspace : ObservableObject
         if (AiConfig.BringUpToDate())
             SaveAiConfig();
         Configuration.LoadFrom(Dir, Persona, Persona.ConfigName);
-        Ribbon      = new WorkspaceRibbon(Dir);
-        Connections = new WorkspaceConnections(Dir, Configuration, Configuration.Credentials);
+        Ribbon      = new WorkspaceRibbon(() => Dir);
+        Connections = new WorkspaceConnections(() => Dir, Configuration, Configuration.Credentials);
         // Scoped feature configs are materialized lazily (see FindWorkspaceConfig) so a feature whose only
         // footprint here is a scoped config isn't force-loaded at startup.
     }

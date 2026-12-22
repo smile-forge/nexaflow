@@ -29,7 +29,7 @@ public sealed class WorkspaceAssistants(FeatureManager features, ProviderManager
     public IWorkspaceAssistant Create(WorkspaceRuntime runtime)
     {
         var jobs    = tasks is not null ? new BackgroundJobs(tasks, runtime, notify) : null;
-        var service = new AIService(runtime, features, providers, shell, security, language, runtime.Workspace.ConversationsDir, runtime.Workspace.GenerationsDir, generations, framing, speech, jobs);
+        var service = new AIService(runtime, features, providers, shell, security, language, generations, framing, speech, jobs);
         service.LoadAbilityConfig(runtime.Workspace.AiConfig);
         return service;
     }

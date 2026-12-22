@@ -263,26 +263,125 @@ public sealed class WorkspaceManager
     /// with edited colour/icon is saved too. The caller must ensure the name is non-empty and not
     /// already used by another workspace (which would collide on the folder move).
     /// </summary>
-    public void RenameWorkspace(Workspace workspace, string newName)
-    {
-        if (!string.Equals(workspace.Name, newName, StringComparison.Ordinal))
-        {
-            var oldDir = WorkspaceDir(_configuration, workspace.Name);
-            var newDir = WorkspaceDir(_configuration, newName);
-            // Skip the move on a case-only rename (same path on Windows) or when there's nothing to move.
-            if (!string.Equals(oldDir, newDir, StringComparison.OrdinalIgnoreCase)
-                && Directory.Exists(oldDir) && !Directory.Exists(newDir))
-        Directory.Move(oldDir, newDir);
+    public void RenameWorkspace(Workspace workspace, string newName) => RenameWorkspaces([(workspace, newName)]);
 
-                // What it keeps on this machine alone goes with it.
-                var oldLocal = WorkspaceLocalDir(_configuration, workspace.Name);
-                var newLocal = WorkspaceLocalDir(_configuration, newName);
-                if (!string.Equals(oldLocal, newLocal, StringComparison.OrdinalIgnoreCase)
-                    && Directory.Exists(oldLocal) && !Directory.Exists(newLocal))
-                    Directory.Move(oldLocal, newLocal);
-            workspace.Name = newName;   // observable → selector/ribbon update; Dir now resolves to newDir
+    /// <summary>
+    /// Renames each workspace, its folders moved with it so its settings follow, and saves the list. They are renamed as one change: two
+    /// can take each other's name. A folder that cannot be moved puts back those already moved, and throws.
+    /// </summary>
+    public void RenameWorkspaces(IReadOnlyList<(Workspace Workspace, string NewName)> renames)
+    {
+        var changed = renames.Where(r => !string.Equals(r.Workspace.Name, r.NewName, StringComparison.Ordinal)).ToList();
+        var wanted  = changed.Select(r => r.NewName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var moved   = new Stack<(Workspace Workspace, string From)>();
+        try
+        {
+            // One whose name another takes steps aside first, so each folder has somewhere free to go.
+            foreach (var (workspace, newName) in changed)
+                if (wanted.Contains(workspace.Name) && !string.Equals(workspace.Name, newName, StringComparison.OrdinalIgnoreCase))
+                    Rename(workspace, UnusedName());
+            foreach (var (workspace, newName) in changed) Rename(workspace, newName);
+        }
+        catch
+        {
+            while (moved.TryPop(out var step)) MoveToName(step.Workspace, step.From);
+            throw;
         }
         SaveWorkspaces();
+
+        void Rename(Workspace workspace, string name)
+        {
+            var from = workspace.Name;
+            MoveToName(workspace, name);
+            moved.Push((workspace, from));
+        }
+    }
+
+    /// <summary>A name no workspace has, for one that gives its own up.</summary>
+    private static string UnusedName() => "_" + Guid.NewGuid().ToString("N");
+
+    /// <summary>Gives <paramref name="workspace"/> the name, and moves its folder and what it keeps on this machine alone to it.</summary>
+    private void MoveToName(Workspace workspace, string name)
+    {
+        var (from, to) = (WorkspaceDir(_configuration, workspace.Name), WorkspaceDir(_configuration, name));
+        var moves = !Directory.Exists(to);
+        MoveFolder(from, to);
+        try { MoveFolder(WorkspaceLocalDir(_configuration, workspace.Name), WorkspaceLocalDir(_configuration, name)); }
+        catch
+        {
+            if (moves) MoveFolder(to, from);
+            throw;
+        }
+        workspace.Name = name;   // observable → selector/ribbon update; Dir now resolves to the new folder
+
+        // Nothing moves on a case-only rename (the same path on Windows), or when there is nothing to move.
+        static void MoveFolder(string from, string to)
+        {
+            if (!string.Equals(from, to, StringComparison.OrdinalIgnoreCase) && Directory.Exists(from) && !Directory.Exists(to))
+                Directory.Move(from, to);
+        }
+    }
+
+    /// <summary>Whether a workspace can have the name: it names the workspace's folder, so it is not blank, holds only what a folder's name
+    /// can, and is not the folder orphans are kept in.</summary>
+    public static bool IsUsableName(string name)
+    {
+        var trimmed = name.Trim();
+        return trimmed.Length > 0 && !trimmed.EndsWith('.') && trimmed.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+            && !string.Equals(trimmed, OrphanQuarantineDir, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Whether a list of workspaces can have these names: each usable, and no two the same.</summary>
+    public static bool AreUsableNames(IEnumerable<string> names)
+    {
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        return names.All(name => IsUsableName(name) && taken.Add(name.Trim()));
+    }
+
+    /// <summary>
+    /// Makes the saved list what <paramref name="rows"/> say, in their order, and saves it: each row's workspace renamed, coloured and
+    /// given its symbol, a new one added or cloned, and a workspace no row stands for deleted — never one <paramref name="isShown"/> says a
+    /// window shows, and never the last. Returns the workspace of each row.
+    /// </summary>
+    /// <param name="isShown">Whether a window shows the workspace.</param>
+    /// <param name="close">Ends what still runs of a workspace about to be deleted.</param>
+    /// <exception cref="ArgumentException">The names are not usable (<see cref="AreUsableNames"/>).</exception>
+    public IReadOnlyList<Workspace> ApplyRows(IReadOnlyList<WorkspaceRow> rows, Func<Workspace, bool> isShown, Action<Workspace> close)
+    {
+        if (!AreUsableNames(rows.Select(row => row.Name))) throw new ArgumentException("A row's name is blank, taken or not a folder's.", nameof(rows));
+
+        var kept  = rows.Select(row => row.Saved).OfType<Workspace>().ToHashSet();
+        var going = Workspaces.Where(workspace => !kept.Contains(workspace) && !isShown(workspace)).ToList();
+        var names = rows.Select(row => row.Name.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        // One being deleted gives up a name a row takes: its folder goes with it, and is never the one that row is given.
+        RenameWorkspaces([.. rows.Where(row => row.Saved is not null).Select(row => (row.Saved!, row.Name.Trim())),
+                          .. going.Where(workspace => names.Contains(workspace.Name)).Select(workspace => (workspace, UnusedName()))]);
+
+        var ordered = new List<Workspace>();
+        foreach (var row in rows)
+        {
+            var workspace = row.Saved ?? (row.CloneOf is { } source ? CloneWorkspace(source, row.Name.Trim()) : AddWorkspace(row.Name.Trim()));
+            workspace.Color = row.Color;
+            workspace.Icon  = row.Icon;
+            ordered.Add(workspace);
+        }
+
+        // After the clones, which may be of one of these. What still runs of one ends first, so nothing writes to a folder being deleted.
+        foreach (var workspace in going)
+        {
+            close(workspace);
+            RemoveWorkspace(workspace);
+        }
+
+        // The saved order follows the rows', so the selector and the file agree.
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            var at = Workspaces.IndexOf(ordered[i]);
+            if (at >= 0 && at != i) Workspaces.Move(at, i);
+        }
+        SaveWorkspaces();
+        return ordered;
     }
 
     /// <summary>
