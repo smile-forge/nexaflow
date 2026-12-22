@@ -453,9 +453,9 @@ public class ProjectOperations : IProjectTools
         return sb.ToString();
     }
 
-    public Guid AddToDo(string folderName, string title, string? description = null)
+    public Guid AddToDo(string folderName, string title, string? description = null, Guid? plan = null)
     {
-        var item = new BacklogItem { Title = title, Description = description ?? string.Empty, StatusKey = FirstStatusKey() };
+        var item = new BacklogItem { Title = title, Description = description ?? string.Empty, StatusKey = FirstStatusKey(), Plan = plan };
         AddItem(WritableProject(folderName), item);
         return item.Id;
     }

@@ -6,23 +6,32 @@ using Nexaflow.Services.Initiatives.Graph.Model;
 namespace Nexaflow.Features.Projects.Model;
 
 /// <summary>
-/// A project as one graph: its notes in their groups and topics, its backlog items, the conversations started from it and the files
+/// A project as one graph: its notes in their groups and topics, its backlog items and plans, the conversations started from it and the files
 /// the notes name, joined by what is about what. It is made from the project's files and never saved, so it cannot disagree with them.
 /// </summary>
 [LocalDiskOnly("whether a file a note names is in the project's folder, under the projects folder chosen in the Projects settings")]
 public sealed class ProjectGraph
 {
-    public const string NoteType = "note", ItemType = "item", ConversationType = "conversation", FileType = "file", GroupType = "group", TopicType = "topic";
+    public const string NoteType = "note", ItemType = "item", ConversationType = "conversation", FileType = "file", GroupType = "group", TopicType = "topic", PlanType = "plan";
 
     private readonly KnowledgeGraph _graph = new();
     private readonly Dictionary<string, GraphNode> _nodes = new(StringComparer.OrdinalIgnoreCase);
     private readonly string _projectDir;
 
-    public ProjectGraph(string projectDir, IEnumerable<ProjectNote> notes, IEnumerable<BacklogItem> items, IEnumerable<LinkedConversation> conversations)
+    public ProjectGraph(string projectDir, IEnumerable<ProjectNote> notes, IEnumerable<BacklogItem> items, IEnumerable<ProjectPlan> plans, IEnumerable<LinkedConversation> conversations)
     {
         _projectDir = projectDir;
         var held = notes.ToList();
-        foreach (var item in items) Node(IdOf(item), ItemType, item.Title);
+        foreach (var plan in plans)
+        {
+            Node($"{PlanType}:{plan.Id:D}", PlanType, plan.Title);
+            if (plan.Item is { } planned) Edge($"{PlanType}:{plan.Id:D}", $"{ItemType}:{planned:D}", "about");
+        }
+        foreach (var item in items)
+        {
+            Node(IdOf(item), ItemType, item.Title);
+            if (item.Plan is { } from) Edge(IdOf(item), $"{PlanType}:{from:D}", "from");
+        }
         foreach (var talk in conversations)
         {
             Node(ConversationId(talk.Id), ConversationType, talk.Title);
@@ -60,14 +69,14 @@ public sealed class ProjectGraph
     public GraphNode? Find(string id) => _nodes.GetValueOrDefault(id);
 
     /// <summary>
-    /// The id of what <paramref name="name"/> names: an id, the title of a note, item or conversation, or a file in the project's
+    /// The id of what <paramref name="name"/> names: an id, the title of a note, item, plan or conversation, or a file in the project's
     /// folder. Null when it names nothing, or when several things share the title.
     /// </summary>
     public string? Resolve(string name)
     {
         name = name.Trim();
         if (_nodes.TryGetValue(name, out var node)) return node.Id;
-        var named = _nodes.Values.Where(one => one.Type is NoteType or ItemType or ConversationType
+        var named = _nodes.Values.Where(one => one.Type is NoteType or ItemType or PlanType or ConversationType
                                             && (string.Equals(one.Label, name, StringComparison.OrdinalIgnoreCase)
                                              || one.Id.EndsWith(":" + name, StringComparison.OrdinalIgnoreCase))).Take(2).ToList();
         if (named.Count > 0) return named.Count == 1 ? named[0].Id : null;

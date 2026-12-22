@@ -130,6 +130,24 @@ public static class ProjectReadouts
             + (one.Summary.Length > 0 ? one.Summary : "_Not summarised yet._")
             + string.Concat(one.Decisions.Select(decision => $"\n- Decided: {decision}"))));
 
+    public static string StateWord(PlanState state) => state switch
+    {
+        PlanState.Draft    => "draft, not agreed yet",
+        PlanState.Agreed   => "agreed, not started",
+        PlanState.UnderWay => "in progress",
+        _                  => "done",
+    };
+
+    /// <summary>The project's plans by title, each with where it stands.</summary>
+    public static string Plans(IReadOnlyList<(string Title, PlanState State)> plans) => plans.Count == 0
+        ? "The project has no plans."
+        : $"Plans ({plans.Count}, read_plan reads one): " + string.Join("; ", plans.Select(plan => $"'{plan.Title}' [{StateWord(plan.State)}]")) + ".";
+
+    /// <summary>What <c>read_plan</c> answers: where the plan stands, its text, and the items it became.</summary>
+    public static string Plan(ProjectPlan plan, PlanState state, IReadOnlyList<(string Title, string Status)> items) =>
+        $"### {plan.Title}\n**ID:** {plan.Id}\n**State:** {StateWord(state)}\n\n{plan.Text}"
+      + (items.Count == 0 ? string.Empty : "\n\n**In the backlog:**\n" + string.Join("\n", items.Select(item => $"- [{item.Status}] {item.Title}")));
+
     /// <summary>How many notes are read out whole in one answer; the rest are named.</summary>
     private const int NotesRead = 12;
 
@@ -223,6 +241,10 @@ public static class ProjectReadouts
         ProjectChangeKind.NoteEdited      => $"edited the note '{entry.Title}'",
         ProjectChangeKind.NoteReplaced    => $"replaced the note '{entry.From}' with '{entry.Title}'",
         ProjectChangeKind.NoteDeleted     => $"deleted the note '{entry.Title}'",
+        ProjectChangeKind.PlanAdded       => $"wrote the plan '{entry.Title}'",
+        ProjectChangeKind.PlanEdited      => $"edited the plan '{entry.Title}'",
+        ProjectChangeKind.PlanAgreed      => $"agreed the plan '{entry.Title}'",
+        ProjectChangeKind.PlanDeleted     => $"deleted the plan '{entry.Title}'",
         _                                 => $"deleted '{entry.Title}'",
     };
 

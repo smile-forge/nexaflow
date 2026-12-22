@@ -1,5 +1,5 @@
 <!--
-    A project's tab. Over it, while the project is in the old format, a banner offering the upgrade. Then three tabs: Overview —
+    A project's tab. Over it, while the project is in the old format, a banner offering the upgrade. Then five tabs, the last two Plans and Memory, each a list beside its editor: Overview —
     what has changed, the assistant's changes since the last visit marked, and beside it what is under way, what waits on somebody
     and the conversations started from the project; Project Details — the name, when it was last written, its solution file, its markdown description and its completion criteria,
     each with its status — and Backlog: the add box over the items in the order they are worked through (drag one to move
@@ -482,6 +482,95 @@
                                             </StackPanel>
                                         </Button>
                                     </WrapPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Panel>
+                </Grid>
+            </TabItem>
+
+            <!-- ══ Plans ══ -->
+            <TabItem Classes="themed" Header="{loc:Str Projects.Detail.Tab.Plans}" AutomationProperties.AutomationId="Projects_Tab_Plans">
+                <Grid IsEnabled="{Binding IsEditable}" ColumnDefinitions="*,5,2*">
+                    <DockPanel DataContext="{Binding Plans}" x:DataType="vm:ProjectPlansViewModel">
+                        <Button DockPanel.Dock="Top" Classes="lead" Margin="16,14,16,8" Padding="12,7" HorizontalAlignment="Right" Content="{loc:Str Projects.Plans.New}"
+                                Command="{Binding NewPlanCommand}" AutomationProperties.AutomationId="Projects_Plans_New"/>
+                        <TextBlock DockPanel.Dock="Top" Margin="16,0,16,8" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource DangerBrush}"
+                                   Text="{Binding UnreadableText}" IsVisible="{Binding UnreadableText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        <Panel>
+                            <TextBlock Classes="nothing" Margin="20,8" Text="{loc:Str Projects.Plans.Empty}" IsVisible="{Binding IsEmpty}"/>
+                            <ListBox Classes="rows" Margin="12,0" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected, Mode=TwoWay}"
+                                     AutomationProperties.AutomationId="Projects_Plans_List">
+                                <ListBox.Styles>
+                                    <Style Selector="ListBoxItem" x:DataType="vm:ProjectPlanViewModel">
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+                                    </Style>
+                                </ListBox.Styles>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ProjectPlanViewModel">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Title}" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text=" •" FontSize="13" Foreground="{DynamicResource AccentBrush}" IsVisible="{Binding HasUnsavedChanges}"
+                                                           ToolTip.Tip="{loc:Str Projects.Detail.UnsavedTip}"/>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding RowNote}" FontSize="10" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Panel>
+                    </DockPanel>
+
+                    <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource BorderBrush}"/>
+
+                    <Panel Grid.Column="2" Background="{DynamicResource SurfaceBrush}" DataContext="{Binding Plans}" x:DataType="vm:ProjectPlansViewModel">
+                        <TextBlock Classes="nothing" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" Text="{loc:Str Projects.Plans.Select}"
+                                   IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNull}}"/>
+                        <DockPanel IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16,10">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Button Classes="lead" Content="{loc:Str Projects.Detail.Save}" Command="{Binding SavePlanCommand}"
+                                            AutomationProperties.AutomationId="Projects_Plans_Save"/>
+                                    <Button Grid.Column="1" Classes="ghost" Margin="10,0,0,0" HorizontalAlignment="Left" Content="{loc:Str Projects.Plans.Agree}"
+                                            ToolTip.Tip="{loc:Str Projects.Plans.AgreeTip}" Command="{Binding AgreePlanCommand}"
+                                            AutomationProperties.AutomationId="Projects_Plans_Agree"/>
+                                    <Button Grid.Column="2" Classes="danger" Content="{loc:Str Projects.Detail.Delete}" Command="{Binding DeletePlanCommand}"
+                                            AutomationProperties.AutomationId="Projects_Plans_Delete"/>
+                                </Grid>
+                            </Border>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel Margin="16,14,16,8">
+                                    <StackPanel DataContext="{Binding Selected}" x:DataType="vm:ProjectPlanViewModel">
+                                        <TextBlock Classes="section" Text="{loc:Str Projects.Detail.ItemTitle}"/>
+                                        <TextBox Text="{Binding Title}" Margin="0,0,0,12" AutomationProperties.Name="{loc:Str Projects.Detail.ItemTitle}"
+                                                 AutomationProperties.AutomationId="Projects_Plans_Title"/>
+                                        <TextBlock Classes="section" Text="{loc:Str Projects.Plans.Plan}"/>
+                                        <Border Classes="editorFrame">
+                                            <md:NexaTextSurface IsReadOnly="False" Document="{Binding TextDocument}" WrittenIn="markdown"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <StackPanel Margin="0,14,0,0" IsVisible="{Binding HasItems}">
+                                        <TextBlock Classes="section" Text="{loc:Str Projects.Plans.Items}"/>
+                                        <ItemsControl ItemsSource="{Binding Items}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:OverviewItem">
+                                                    <Button Classes="ghost" Margin="0,0,0,6" Padding="10,6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                            Command="{Binding $parent[ItemsControl].((vm:ProjectPlansViewModel)DataContext).OpenItemCommand}"
+                                                            CommandParameter="{Binding}" AutomationProperties.Name="{Binding Title}"
+                                                            AutomationProperties.AutomationId="Projects_Plans_OpenItem">
+                                                        <Grid ColumnDefinitions="Auto,*,Auto">
+                                                            <Ellipse Width="7" Height="7" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                                     Fill="{Binding StatusSwatch, Converter={x:Static pv:ProjectConverters.SwatchBrush}}"/>
+                                                            <TextBlock Grid.Column="1" Classes="rowTitle" Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                                                            <TextBlock Grid.Column="2" Text="{Binding StatusLabel}" FontSize="10" VerticalAlignment="Center"/>
+                                                        </Grid>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
                                 </StackPanel>
                             </ScrollViewer>
                         </DockPanel>

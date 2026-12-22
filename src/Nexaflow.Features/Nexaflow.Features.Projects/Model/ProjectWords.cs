@@ -39,6 +39,10 @@ public static class ProjectWords
         ProjectChangeKind.NoteEdited      => Str.Format("Projects.Change.NoteEditedFormat", entry.Title),
         ProjectChangeKind.NoteReplaced    => Str.Format("Projects.Change.NoteReplacedFormat", entry.Title, entry.From),
         ProjectChangeKind.NoteDeleted     => Str.Format("Projects.Change.NoteDeletedFormat", entry.Title),
+        ProjectChangeKind.PlanAdded       => Str.Format("Projects.Change.PlanAddedFormat", entry.Title),
+        ProjectChangeKind.PlanEdited      => Str.Format("Projects.Change.PlanEditedFormat", entry.Title),
+        ProjectChangeKind.PlanAgreed      => Str.Format("Projects.Change.PlanAgreedFormat", entry.Title),
+        ProjectChangeKind.PlanDeleted     => Str.Format("Projects.Change.PlanDeletedFormat", entry.Title),
         _                                 => Str.Format("Projects.Change.DeletedFormat", entry.Title),
     };
 
@@ -67,7 +71,20 @@ public static class ProjectWords
     {
         ProjectGraph.NoteType         => Str.Get("Projects.Memory.Kind.Note"),
         ProjectGraph.ItemType         => Str.Get("Projects.Memory.Kind.Item"),
+        ProjectGraph.PlanType         => Str.Get("Projects.Memory.Kind.Plan"),
         ProjectGraph.ConversationType => Str.Get("Projects.Memory.Kind.Conversation"),
         _                             => Str.Get("Projects.Memory.Kind.File"),
     };
+
+    public static string State(PlanState state) => state switch
+    {
+        PlanState.Draft    => Str.Get("Projects.Plans.State.Draft"),
+        PlanState.Agreed   => Str.Get("Projects.Plans.State.Agreed"),
+        PlanState.UnderWay => Str.Get("Projects.Plans.State.UnderWay"),
+        _                  => Str.Get("Projects.Plans.State.Done"),
+    };
+
+    /// <summary>What a plan's row says under its title: where it stands, who wrote it, and when it last changed.</summary>
+    public static string PlanLine(ProjectPlan plan, PlanState state) =>
+        plan.Changed is null ? State(state) : string.Join("  ·  ", State(state), Actor(plan.By), ProjectTimes.Shown(plan.Changed));
 }

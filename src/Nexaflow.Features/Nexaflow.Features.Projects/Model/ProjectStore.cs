@@ -42,11 +42,12 @@ public static class ProjectStore
     public static string FolderOf(string projectDir)      => Path.Combine(projectDir, FolderName);
     public static string ItemsFolderOf(string projectDir) => Path.Combine(projectDir, FolderName, ItemsFolderName);
     public static string MemoryFolderOf(string projectDir) => Path.Combine(projectDir, FolderName, "memory");
+    public static string PlansFolderOf(string projectDir) => Path.Combine(projectDir, FolderName, "plans");
 
     /// <summary>The folders of the store there are now, each to be followed on its own: a project has none until it is first written,
     /// and no memory until something is remembered.</summary>
     public static IReadOnlyList<string> FoldersOf(string projectDir) =>
-        [.. new[] { FolderOf(projectDir), ItemsFolderOf(projectDir), MemoryFolderOf(projectDir) }.Where(Directory.Exists)];
+        [.. new[] { FolderOf(projectDir), ItemsFolderOf(projectDir), MemoryFolderOf(projectDir), PlansFolderOf(projectDir) }.Where(Directory.Exists)];
     public static string HeaderPath(string projectDir)    => Path.Combine(projectDir, FolderName, HeaderFileName);
     public static string HistoryPath(string projectDir)   => Path.Combine(projectDir, FolderName, HistoryFileName);
     public static string ItemPath(string projectDir, Guid id) => Path.Combine(ItemsFolderOf(projectDir), id.ToString("D") + ItemExtension);
@@ -108,6 +109,7 @@ public static class ProjectStore
             Rank        = long.TryParse(file["rank"], CultureInfo.InvariantCulture, out var rank) ? rank : long.MaxValue,
             Assignee    = AssigneeNamed(file["assignee"]),
             WaitingOn   = file["waiting on"] ?? string.Empty,
+            Plan        = Guid.TryParse(file["plan"], out var plan) ? plan : null,
             Created     = Time(file["created"]),
             Changed     = Time(file["changed"]),
             Closed      = Time(file["closed"]),
@@ -211,6 +213,7 @@ public static class ProjectStore
         file["rank"]   = item.Rank.ToString(CultureInfo.InvariantCulture);
         if (item.Assignee != AssigneeNamed(file["assignee"])) file["assignee"] = WordOf(item.Assignee);
         file["waiting on"] = item.WaitingOn.Length == 0 ? null : item.WaitingOn;
+        file["plan"]       = item.Plan?.ToString("D");
         if (item.Created != Time(file["created"])) file["created"] = Text(item.Created);
         if (item.Changed != Time(file["changed"])) file["changed"] = Text(item.Changed);
         if (item.Closed  != Time(file["closed"]))  file["closed"]  = Text(item.Closed);

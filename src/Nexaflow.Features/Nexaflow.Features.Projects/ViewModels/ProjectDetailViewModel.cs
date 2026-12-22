@@ -116,6 +116,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
         _ai          = ai;
         Answering    = ai?.Gate(AiAbility.GeneralIntelligence);
         Overview     = new ProjectOverviewViewModel(this, ops, shell, ai, visits);
+        Plans        = new ProjectPlansViewModel(this, new ProjectPlans(ops, folderName), shell);
         Memory       = new ProjectMemoryViewModel(this, new ProjectMemory(ops, folderName, preferences), shell);
         _projectPath = System.IO.Path.Combine(ops.RootPath, folderName);
         DescriptionDocument.Changed += (_, _) => DescriptionWritten();
@@ -129,7 +130,8 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
     public const int OverviewTab = 0;
     public const int DetailsTab  = 1;
     public const int BacklogTab  = 2;
-    public const int MemoryTab   = 3;
+    public const int PlansTab    = 3;
+    public const int MemoryTab   = 4;
 
     /// <summary>What the Overview tab shows.</summary>
     public ProjectOverviewViewModel Overview { get; }
@@ -184,7 +186,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
 
     /// <summary>The project's files changed: shows what they now say, keeping every edit on the page not yet saved, the item
     /// selected and the search. While they cannot be read the page keeps what it shows, read-only.</summary>
-    private void ReadAgain()
+    internal void ReadAgain()
     {
         if (!TryRead(out var info)) return;
         Show(info);
@@ -226,6 +228,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
             }
 
             ShowBacklog(info.Backlog);
+            Plans.Refresh();
             Memory.Refresh();
         }
         finally { _loading = false; }
@@ -399,7 +402,11 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
     /// <summary>Shows the item as it was just saved, with its dates.</summary>
     private void TakeSaved(BacklogItemViewModel vm)
     {
-        try { if (_svc.GetToDo(FolderName, vm.Id) is { } saved) vm.TakeSaved(saved); }
+        try
+        {
+            if (_svc.GetToDo(FolderName, vm.Id) is { } saved) vm.TakeSaved(saved);
+            if (vm.Plan is not null) Plans.Refresh();   // where a plan stands is where its items do
+        }
         catch (ProjectFileException ex)
         {
             ReadFailure = ex.Reason;
@@ -504,7 +511,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
         ProjectName, NeedsUpgrade, Description,
         [.. CompletionCriteria.Select(c => c.ToModel())],
         [.. Backlog.Select(b => new ProjectReadouts.BacklogLine(b.Title, b.StatusLabel, b.Assignee, b.SavedWaitingOn))])
-        + "\n\n" + ProjectReadouts.Steering(Memory.Notes);
+        + "\n\n" + ProjectReadouts.Plans(PlanLines()) + "\n\n" + ProjectReadouts.Steering(Memory.Notes);
 
     /// <summary>Scope = this project's folder path, so two Project Detail tabs stay distinguishable when pinned together
     /// and the tools act only within this project.</summary>
@@ -563,6 +570,7 @@ public partial class ProjectDetailViewModel : ObservableObject, IPageViewModel
 
         // ── Writing the project (ProjectDetailTools) ──
         .. ProjectDetailTools.For(this),
+        .. ProjectPlanTools.For(this),
         .. ProjectMemoryTools.For(this),
     ];
 

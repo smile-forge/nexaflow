@@ -2,7 +2,7 @@ using Nexaflow.Features.Projects.Model;
 
 namespace Nexaflow.Features.Projects.ViewModels;
 
-/// <summary>The page's part in its project's memory: the tab over it, the graph of the project, and what conversations suggest for it.</summary>
+/// <summary>The page's part in its project's memory and plans: the tabs over them, the graph of the project, and what conversations suggest for it.</summary>
 public partial class ProjectDetailViewModel
 {
     /// <summary>How much of a decision makes the title of the note it is kept as.</summary>
@@ -19,7 +19,21 @@ public partial class ProjectDetailViewModel
     }
 
     internal ProjectGraph GraphOver(IEnumerable<ProjectNote> notes, IEnumerable<LinkedConversation> conversations) =>
-        new(_projectPath, notes, Backlog.Select(row => row.ToModel()), conversations);
+        new(_projectPath, notes, Backlog.Select(row => row.ToModel()), Plans.Rows.Where(row => !row.IsNew).Select(row => row.Saved), conversations);
+
+        /// <summary>What the Plans tab shows.</summary>
+        public ProjectPlansViewModel Plans { get; }
+
+        /// <summary>Shows a plan, selected; false when the project has none with that id.</summary>
+        internal bool ShowPlan(Guid id)
+        {
+            if (!Plans.ShowPlan(id)) return false;
+            SelectedTabIndex = PlansTab;
+            return true;
+        }
+
+        /// <summary>Each plan and where it stands, as the assistant is told them.</summary>
+        internal IReadOnlyList<(string Title, PlanState State)> PlanLines() => [.. Plans.Rows.Where(row => !row.IsNew).Select(row => (row.Saved.Title, row.State))];
 
     /// <summary>Shows a file of the project in its folder, by its path in the project's.</summary>
     internal void ShowProjectFile(string relativePath)

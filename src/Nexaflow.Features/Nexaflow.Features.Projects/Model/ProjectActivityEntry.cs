@@ -24,6 +24,10 @@ public enum ProjectChangeKind
     NoteEdited,
     NoteReplaced,
     NoteDeleted,
+    PlanAdded,
+    PlanEdited,
+    PlanAgreed,
+    PlanDeleted,
 }
 
 /// <summary>One line of a project's history: what changed, when, and who changed it.</summary>

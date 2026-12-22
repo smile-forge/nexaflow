@@ -132,6 +132,7 @@ public sealed partial class ProjectMemoryViewModel : ObservableObject
         {
             case ProjectGraph.NoteType when Guid.TryParse(id, out var note): ShowNote(note); break;
             case ProjectGraph.ItemType when Guid.TryParse(id, out var item): _page.ShowItem(item); break;
+            case ProjectGraph.PlanType when Guid.TryParse(id, out var plan): _page.ShowPlan(plan); break;
             case ProjectGraph.ConversationType:                              _page.OpenConversation(id); break;
             case ProjectGraph.FileType:                                      _page.ShowProjectFile(id); break;
         }

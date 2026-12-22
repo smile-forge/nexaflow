@@ -16,7 +16,8 @@ public sealed record BacklogAiRequest(ConversationRecord Conversation, string Pr
                                        string itemTitle, string statusLabel, string itemDescription)
     {
         var lead = plan
-            ? "Let's plan how to approach the following backlog task. Ask any clarifying questions, then propose a plan."
+            ? "Let's plan how to approach the following backlog task. Ask any clarifying questions, then propose a plan. "
+            + "Once I am happy with it, save it to the project with write_plan, naming this item."
             : "Please carry out the following backlog task.";
 
         var prompt =
