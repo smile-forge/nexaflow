@@ -62,7 +62,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         {
             Paragraph = paragraph, Node = node, Width = width, Behind = behind, Room = room, Atoms = this.Resumed(Atoms(items, behind), resume),
             Start = DocxUnits.Dip(look.Start ?? 0), End = width - DocxUnits.Dip(look.End ?? 0), FirstLine = DocxUnits.Dip(look.FirstLineIndent),
-            RightToLeft = look.RightToLeft == true, First = resume == default,
+            RightToLeft = look.RightToLeft == true, First = resume == default, From = resume,
             Hyphenates = types.Facts.Settings.AutoHyphenation && look.SuppressAutoHyphens != true, Hyphens = resume.Hyphens,
             Squeezes = types.Facts.Settings.CompatibilityMode >= 15 && look.Justification is "both" or "distribute",
         };
@@ -70,8 +70,12 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         var guess = room is null ? 0 : this.MarkHeight(node, behind);
         var top = 0.0;
         var at = 0;
-        while (at < setting.Atoms.Count || lines.Count == 0)
+
+        // A break ending the paragraph's words leaves its mark on a line of its own.
+        var owed = setting.Atoms is [.., { Break: "line" }];
+        while (at < setting.Atoms.Count || lines.Count == 0 || owed)
         {
+            owed &= at < setting.Atoms.Count;
             var (line, next) = this.Row(setting, at, top, guess);
 
             // A line taller than the room was asked for is set again in the room a line as tall has, once, where that room is otherwise.
@@ -103,6 +107,9 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         public required double FirstLine;
         public required bool RightToLeft;
         public required bool First;
+
+        /// <summary>Where in the paragraph its lines are set from.</summary>
+        public required DocxResume From;
 
         /// <summary>Whether the spaces between its words give up some of their width so that one more word fits (<see cref="SpaceSqueeze"/>).</summary>
         public required bool Squeezes;
@@ -148,15 +155,37 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         // What the spaces between the words in the stretch of room being filled may give up, since its last tab: room a word may also take.
         var given = 0.0;
         string? breaks = null;
-        var resume = setting.First || at >= atoms.Count ? default : new DocxResume(atoms[at].Origin, atoms[at].From, setting.Hyphens);
+        var resume = setting.First || atoms.Count == 0 ? setting.From
+                   : at < atoms.Count ? new DocxResume(atoms[at].Origin, atoms[at].From, setting.Hyphens)
+                   : new DocxResume(atoms[^1].Origin + 1, 0, setting.Hyphens);
 
-        DocxLine Laid(bool last) => this.Laid(setting, line, last, breaks, resume);
+        // The line's last tab, while what follows it is still to be set against its stop: none, or a right, centre or decimal one.
+        Atom? aligning = null;
+
+        // Sets it, once the line's next tab, its next stretch of room or its end is come to.
+        void Aligned()
+        {
+            if (aligning is not null && line.IndexOf(aligning) is var tab and >= 0) x += Tabbed(line, tab, setting.Rooms[spot].End);
+            aligning = null;
+        }
+
+        // Where what reaches <c>edge</c>, set from the last tab's stop on, may be drawn back to against that stop: into the room the tab leaves before it.
+        double Reaching(double edge) => aligning is null || aligning.Text.StartsWith("decimal", StringComparison.Ordinal)
+            ? edge
+            : Math.Max(edge - aligning.Width, aligning.X + aligning.Width);
+
+        DocxLine Laid(bool last)
+        {
+            Aligned();
+            return this.Laid(setting, line, last, breaks, resume);
+        }
 
         // Words go on in the line's next stretch of room, where it has one.
         bool NextRoom()
         {
             if (spot + 1 >= setting.Rooms.Count) return false;
 
+            Aligned();
             spot++;
             setting.Opens.Add(line.Count);
             x = setting.Rooms[spot].Start;
@@ -188,7 +217,10 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
             if (atom.IsTab)
             {
                 // A tab reaching past its stretch of room goes on in the line's next stretch, to the first stop there; with none left, on the next line.
-                var stop = Stop(setting.Node.Look, x, setting.Start, setting.FirstLine, atom.Label || line.All(placed => placed.Label));
+                Aligned();
+                var stop = atom.Item is DocxPositionTabInline placing
+                    ? Positioned(placing, setting)
+                    : Stop(setting.Node.Look, x, setting.Start, setting.FirstLine, atom.Label || line.All(placed => placed.Label));
                 if (stop.At > end + 0.5 && stop.Kind is "left" or "start")
                 {
                     if (NextRoom())
@@ -204,12 +236,15 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
                 atom.Width = atom.Advance = Math.Max(0, stop.At - x);
                 atom.Text = stop.Kind + "|" + stop.Leader;
                 line.Add(atom);
-                x = stop.At;
+                x += atom.Width;
                 given = 0;
+                if (stop.Kind is "right" or "end" or "center" or "decimal") aligning = atom;
                 continue;
             }
 
-            if (x + atom.Width > end + given + 0.01)
+            // What is set against a stop past the line's end ends at the stop.
+            if (aligning is not null) end = Math.Max(end, aligning.X + aligning.Width);
+            if (Reaching(x + atom.Width) > end + given + 0.01)
             {
                 // A word that does not fit in the line's last stretch of room is hyphenated where it may be, as far along as fits with its hyphen.
                 if (spot + 1 >= setting.Rooms.Count && atom is { Item: DocxWordsInline, Space: false } && this.Hyphenating(setting, line, atoms, at, x, end) is { } after)
@@ -254,7 +289,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
                 // holds, and otherwise after the last of its letters that fits — at least one, on a line of its own.
                 if (atom.Item is DocxWordsInline)
                 {
-                    var fits = Fitting(atom, end - x);
+                    var fits = Fitting(atom, end - Reaching(x));
                     if (fits == atom.From && HoldsWords(setting.Opens[spot]))
                     {
                         if (NextRoom())
@@ -402,7 +437,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
             return true;
         }
 
-        setting.Below = room.Free(top, height, setting.Width, setting.Free);
+        setting.Below = room.Free(top, height, setting.Width, setting.First, setting.Free);
         foreach (var (left, right) in setting.Free) into.Add(setting.RightToLeft ? (setting.Width - right, setting.Width - left) : (left, right));
         into.Sort(static (one, other) => one.Start.CompareTo(other.Start));
 
@@ -486,7 +521,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
                     atoms.Add(new Atom { Item = item, Type = types.Type(item.Look, DocxScript.Ascii, behind) });
                     break;
 
-                case DocxTabInline:
+                case DocxTabInline or DocxPositionTabInline:
                     atoms.Add(new Atom { Item = item, Type = types.Type(item.Look, DocxScript.Ascii, behind), IsTab = true });
                     break;
 
@@ -732,17 +767,19 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         var (paragraph, node, width, behind) = (setting.Paragraph, setting.Node, setting.Width, setting.Behind);
         var look = node.Look;
 
-        // What stands against a right, centre or decimal tab is set against it once the line holds it all.
-        Tabbed(atoms);
+
 
         var drawn = atoms.Where(atom => atom.Break is null).ToList();
 
-        // The metrics of every look on the line, and of the paragraph's mark for a line holding nothing.
+        // The metrics of every look on the line, and of the paragraph's mark for a line holding nothing — or only what takes no height in it: what
+        // floats, anchored there, and a tab to a place on the line.
+        var standing = drawn.Where(atom => atom.Item is not (DocxAnchorInline or DocxPositionTabInline)).ToList();
         // The text's own height is kept apart: a line spaced as a multiple is that much taller than its text, whatever else stands on it.
         var ascent = 0.0;
         var descent = 0.0;
         var text = 0.0;
-        foreach (var atom in drawn.Count > 0 ? drawn : [new Atom { Item = new DocxTabInline(paragraph, node.Mark), Type = types.Type(node.Mark, DocxScript.Ascii, behind) }])
+        var tallest = 0.0;
+        foreach (var atom in standing.Count > 0 ? standing : [new Atom { Item = new DocxTabInline(paragraph, node.Mark), Type = types.Type(node.Mark, DocxScript.Ascii, behind) }])
         {
             var (above, below) = Metrics(atom.Type);
 
@@ -760,6 +797,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
             text = Math.Max(text, above + below);
             if (atom.Item is DocxObjectInline drawnObject)
             {
+                tallest = Math.Max(tallest, drawnObject.Height);
                 ascent = Math.Max(ascent, drawnObject.Height);
                 descent = Math.Max(descent, drawnObject.Depth);
                 continue;
@@ -792,11 +830,12 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         }
 
         var natural = ascent + descent;
-        var (height, baseline) = Spaced(look, natural, ascent, Math.Min(text, natural));
+        var (height, stands) = Spaced(look, natural, ascent, Math.Min(text, natural));
 
         // A line moved down past what left it no room stands that much lower in a line that much taller.
         height += setting.Gap;
-        baseline += setting.Gap;
+        stands = stands with { Lead = setting.Gap, Drawn = tallest > 0 && tallest >= ascent };
+        var baseline = stands.In(height);
 
         // Alignment: in each stretch of room the line has, the room left shared out as the paragraph says — every stretch but the line's last full.
         // A line holding only something that stands on its line as it says itself — a display formula — is set as it says.
@@ -865,40 +904,49 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         build.Covers(new LayoutRect(0, 0, Math.Max(setting.End, 1), height));
         build.Close();
 
-        return new DocxLine(build.Seal(), height, baseline, breaks, resume, reach);
+        var tree = build.Seal();
+        stands.Stands(tree);
+        return new DocxLine(tree, height, baseline, breaks, resume, reach);
     }
 
-    /// <summary>The ascent and descent of <paramref name="type"/>'s face at its size, read off one space set in it.</summary>
+    /// <summary>How far each type reaches above and below its baseline, once measured.</summary>
     private readonly Dictionary<DocxType, (double, double)> _metrics = [];
 
+    /// <summary>
+    /// How far <paramref name="type"/>'s face reaches above its baseline at its size and how far below, read off one space set in it — the gap the
+    /// face asks for between lines all above, as Word stands it.
+    /// </summary>
     private (double Above, double Below) Metrics(DocxType type)
     {
         if (_metrics.TryGetValue(type, out var known)) return known;
 
         var space = Medium.Shape(" ", type.Face, type.Size, type.Ink);
-        return _metrics[type] = (space.Baseline, space.Height - space.Baseline);
+        var under = types.LineGap(type.Face) * type.Size / 2;
+        return _metrics[type] = (space.Baseline + under, space.Height - space.Baseline - under);
     }
 
     /// <summary>
-    /// How tall a line of <paramref name="natural"/> height comes to by the paragraph's line spacing, and where its baseline stands. Spaced as a
+    /// How tall a line of <paramref name="natural"/> height comes to by the paragraph's line spacing, and how its baseline stands in it. Spaced as a
     /// multiple, the line gains that multiple of its <paramref name="text"/>'s height, less the text's own — a picture on the line is as tall as
-    /// it is, as Word sets it, and only the words' line is spaced — all of it below the words, which stand where a line singly spaced would put them.
+    /// it is, as Word sets it, and only the words' line is spaced — all of it below the words. At least so tall, what it gains is above them; exactly
+    /// so tall, its baseline stands four fifths of the way down whatever its words reach.
     /// </summary>
-    private static (double Height, double Baseline) Spaced(DocxParagraphLook look, double natural, double ascent, double text)
+    private static (double Height, DocxStanding Stands) Spaced(DocxParagraphLook look, double natural, double ascent, double text)
     {
         var line = look.Line ?? 1;
         switch (look.LineRule ?? "auto")
         {
             case "exact":
                 var exact = DocxUnits.Dip(line);
-                return (exact, Math.Max(0, ascent + ((exact - natural) * 0.8)));
+                return (exact, new DocxStanding(exact * 0.8, exact * 0.2, 0));
 
             case "atLeast":
                 var least = Math.Max(DocxUnits.Dip(line), natural);
-                return (least, ascent + (least - natural));
+                return (least, new DocxStanding(ascent + (least - natural), natural - ascent, 0));
 
             default:
-                return (natural + (text * (Math.Max(line, 0.06) - 1)), ascent);
+                var spacing = text * (Math.Max(line, 0.06) - 1);
+                return (natural + spacing, new DocxStanding(ascent, natural - ascent, spacing));
         }
     }
 
@@ -986,44 +1034,52 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
         }
     }
 
-    /// <summary>Sets what follows each right, centre and decimal tab against its stop, up to the next tab or the line's end.</summary>
-    private static void Tabbed(List<Atom> atoms)
+    /// <summary>
+    /// Sets what a line holds after the right, centre or decimal tab at <paramref name="at"/> — up to its next tab or break, nothing yet standing past
+    /// that — against the tab's stop, and says how far it moved: back into the room the tab leaves before it, and no further. What
+    /// is centred on a stop too near the line's <paramref name="end"/> to hold half of it is moved back until it ends there.
+    /// </summary>
+    private static double Tabbed(List<Atom> atoms, int at, double end)
     {
-        for (var at = 0; at < atoms.Count; at++)
+        var tab = atoms[at];
+        var kind = tab.Text.Split('|')[0];
+
+        var next = atoms.FindIndex(at + 1, atom => atom.IsTab || atom.Break is not null);
+        var upTo = next < 0 ? atoms.Count : next;
+        if (upTo == at + 1) return 0;
+
+        var width = 0.0;
+        var point = -1.0;
+        for (var after = at + 1; after < upTo; after++)
         {
-            var tab = atoms[at];
-            if (!tab.IsTab) continue;
-
-            var kind = tab.Text.Split('|')[0];
-            if (kind is "left" or "start" or "num" or "bar") continue;
-
-            var next = atoms.FindIndex(at + 1, atom => atom.IsTab || atom.Break is not null);
-            var upTo = next < 0 ? atoms.Count : next;
-            if (upTo == at + 1) continue;
-
-            var stop = tab.X + tab.Width;
-            var width = 0.0;
-            var point = -1.0;
-            for (var after = at + 1; after < upTo; after++)
-            {
-                if (kind == "decimal" && point < 0 && atoms[after].Text.IndexOfAny(['.', ',']) is var dot and >= 0)
-                    point = width + (atoms[after].Advance * dot / Math.Max(1, atoms[after].Text.Length));
-                width += after == upTo - 1 ? atoms[after].Width : atoms[after].Advance;
-            }
-
-            var before = kind switch
-            {
-                "right" or "end" => width,
-                "center" => width / 2,
-                "decimal" => point >= 0 ? point : width,
-                _ => 0,
-            };
-
-            var newWidth = Math.Max(0, tab.Width - before);
-            var by = newWidth - tab.Width;
-            tab.Width = tab.Advance = newWidth;
-            for (var after = at + 1; after < atoms.Count; after++) atoms[after].X += by;
+            if (kind == "decimal" && point < 0 && atoms[after].Text.IndexOfAny(['.', ',']) is var dot and >= 0)
+                point = width + (atoms[after].Advance * dot / Math.Max(1, atoms[after].Text.Length));
+            width += after == upTo - 1 ? atoms[after].Width : atoms[after].Advance;
         }
+
+        var before = kind switch
+        {
+            "right" or "end" => width,
+            "center" => Math.Max(width / 2, width - Math.Max(0, end - tab.X - tab.Width)),
+            "decimal" => point >= 0 ? point : width,
+            _ => 0,
+        };
+
+        var by = -Math.Min(tab.Width, before);
+        tab.Width = tab.Advance = tab.Width + by;
+        for (var after = at + 1; after < atoms.Count; after++) atoms[after].X += by;
+        return by;
+    }
+
+    /// <summary>
+    /// Where the position tab <paramref name="tab"/> reaches in <paramref name="setting"/>'s paragraph, measured as a stop is: the margins the paragraph
+    /// stands between, whatever its indents, or the indents where it says so.
+    /// </summary>
+    private static (double At, string Kind, string Leader) Positioned(DocxPositionTabInline tab, LineSetting setting)
+    {
+        var (start, end) = tab.WithinIndents ? (setting.Start, setting.End) : (0, setting.Width);
+        var at = tab.Alignment switch { "right" => end, "center" => (start + end) / 2, _ => start };
+        return (at, tab.Alignment, tab.Leader);
     }
 
     // ── Segments ────────────────────────────────────────────────────────────
@@ -1072,7 +1128,7 @@ internal sealed class DocxLineSetter(DocxTypesetting types)
                 Label(build, first, baseline);
                 break;
 
-            case DocxTabInline or DocxLabelInline when first.IsTab:
+            case DocxTabInline or DocxPositionTabInline or DocxLabelInline when first.IsTab:
                 Tab(build, first, baseline);
                 break;
 

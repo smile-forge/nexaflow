@@ -206,25 +206,14 @@ public class WritingJourneyTests : UiJourneyTestBase
             Wait.UntilInputIsProcessed();
             return true;
         });
+        CheckPresent("The bar over the document, offering the clipboard once the caret stands in it", "Writing_Formatting");
         CheckInvoke("Edit again stops editing", "Writing_Edit");
         Check("Stopping with a word not saved asks before it is lost", () => PressInDialog("Chrome_ConfirmOk"));
 
         var word = OpenFileVia(TestSampleData.Path("office"), "text.docx", "ShowDocxAction", "WritingView");
         Check("A Word document opens on a Writing page through As Word document", () => word is not null);
         CheckPresent("The document drawn on its pages", "Writing_Editor");
-        CheckInvoke("Edit starts editing it", "Writing_Edit");
-        Check("A word is written into the document", () =>
-        {
-            var editor = WaitForId("Writing_Editor", 5);
-            if (editor is null) return false;
-            editor.Click();
-            Keyboard.Type("Written ");
-            Wait.UntilInputIsProcessed();
-            return true;
-        });
-        CheckPresent("The formatting bar it is written with, once the caret stands in it", "Writing_Formatting");
-        CheckInvoke("Edit again stops editing", "Writing_Edit");
-        Check("Stopping with a word not saved asks before it is lost", () => PressInDialog("Chrome_ConfirmOk"));
+        Check("It is only read: the page offers no Edit", () => WaitForFs(() => WaitForId("Writing_Edit", 1) is null, 5));
 
         AssertJourney();
     }

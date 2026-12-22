@@ -17,8 +17,8 @@ namespace Nexaflow.Tests.Features.Writing.Docx;
 
 /// <summary>
 /// A Word document on a Writing page: handed to the surface as its package's parts, one view and an outline of its headings; a footer of
-/// the words and paragraphs it draws; a package holding no Word document refused rather than drawn; and what is saved the document as
-/// written in, every part nobody typed in kept byte for byte.
+/// the words and paragraphs it draws; a package holding no Word document refused rather than drawn; and only read, though what is saved of
+/// one written in is the document as written, every part nobody typed in kept byte for byte.
 /// </summary>
 [TestClass]
 [CoversNode("writing-docx")]
@@ -101,9 +101,34 @@ public class DocxWritingFormatTests
             StringAssert.Contains(vm.Document.ToString(), "The café opens at nine.");
             Assert.IsFalse(vm.HasViewChoice, "one view: its markup is not worth writing by hand");
             Assert.IsTrue(vm.OffersOutline, "an outline of its headings");
-            Assert.IsTrue(vm.IsReadOnly, "read-only until editing starts");
+            Assert.IsTrue(vm.IsReadOnly);
         }
         finally { vm.Release(); }
+    });
+
+    [TestMethod]
+    public void ADocument_IsOnlyRead_WithNoEditingToStart_AndNothingForTheAssistantToWriteWith() => AsyncPump.Run(async () =>
+    {
+        foreach (var (path, draft) in new[] { (Written(), null), (Written(name: "draft.docx"), _folder), (Path.Combine(_folder, "new.docx"), (string?)null) })
+        {
+            var vm = new WritingViewModel(new DocxWritingFormat(), path, Shell(), VirtualFileSystem.Instance, draftFolder: draft);
+            try
+            {
+                await vm.Loaded;
+
+                Assert.IsFalse(vm.OffersEditing, "the page shows no Edit");
+                Assert.IsFalse(vm.ToggleEditingCommand.CanExecute(null));
+                await vm.EnsureEditingAsync();
+                Assert.IsTrue(vm.IsReadOnly, $"{Path.GetFileName(path)}: nothing starts it");
+                Assert.IsTrue(vm.SaveAsCommand.CanExecute(null), "it can still be saved as another file");
+                StringAssert.Contains(vm.GetContext(), "cannot be edited here");
+
+                CollectionAssert.AreEquivalent(
+                    new[] { "read_document", "read_paragraphs", "find_text", "copy_visible_text", "select_text", "reload_from_disk", "save_as", "show_outline" },
+                    vm.GetClientTools().Select(tool => tool.Name).ToArray(), "only what reads it");
+            }
+            finally { vm.Release(); }
+        }
     });
 
     [TestMethod]
@@ -140,7 +165,7 @@ public class DocxWritingFormatTests
     public void TheFooter_IsCountedAgainOnceChangesSettle_NotAtEveryKey() => AsyncPump.Run(async () =>
     {
         Action? settle = null;
-        var vm = new WritingViewModel(new DocxWritingFormat(), Written(), Shell(settled: elapsed => settle = elapsed), VirtualFileSystem.Instance);
+        var vm = new WritingViewModel(new DocxWritingFormat { CanBeEdited = true }, Written(), Shell(settled: elapsed => settle = elapsed), VirtualFileSystem.Instance);
         try
         {
             await vm.Loaded;
@@ -177,7 +202,7 @@ public class DocxWritingFormatTests
     public void WhatIsSaved_IsTheDocumentWrittenIn_EveryPartNobodyTypedInKeptAsItWas() => AsyncPump.Run(async () =>
     {
         var path = Written();
-        var vm = new WritingViewModel(new DocxWritingFormat(), path, Shell(), VirtualFileSystem.Instance);
+        var vm = new WritingViewModel(new DocxWritingFormat { CanBeEdited = true }, path, Shell(), VirtualFileSystem.Instance);
         try
         {
             await vm.Loaded;

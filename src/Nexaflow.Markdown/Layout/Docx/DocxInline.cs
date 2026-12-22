@@ -30,6 +30,12 @@ internal sealed record DocxWordsInline(ContentPart Part, DocxRunLook Look, strin
 internal sealed record DocxTabInline(ContentPart Part, DocxRunLook Look) : DocxInline(Part, Look);
 
 /// <summary>
+/// A tab to a place on the line whatever stops the paragraph has (<c>w:ptab</c>): <paramref name="Alignment"/> — <c>left</c>, <c>center</c> or
+/// <c>right</c> — of the room between the margins, or between the paragraph's indents where it is <paramref name="WithinIndents"/>.
+/// </summary>
+internal sealed record DocxPositionTabInline(ContentPart Part, DocxRunLook Look, string Alignment, bool WithinIndents, string Leader) : DocxInline(Part, Look);
+
+/// <summary>
 /// Somewhere to stand where nothing is written yet: a run's text written empty — as Enter and Tab leave the caret in, set as the words before
 /// it — <paramref name="At"/> characters into it, between its tags, so what is typed there is written in it.
 /// </summary>
@@ -181,6 +187,8 @@ internal static class DocxInlines
                 "t" => (DocxInline?)Words(child, element, look) ?? Stand(child, look),
                 "delText" => Words(child, element, look),
                 "tab" => new DocxTabInline(child, look),
+                "ptab" => new DocxPositionTabInline(child, look, element.Attribute(DocxSpaces.W, "alignment") ?? "left", element.Attribute(DocxSpaces.W, "relativeTo") == "indent",
+                                                    element.Attribute(DocxSpaces.W, "leader") ?? "none"),
                 "br" => new DocxBreakInline(child, look, element.Attribute(DocxSpaces.W, "type") ?? "textWrapping"),
                 "cr" => new DocxBreakInline(child, look, "textWrapping"),
                 "noBreakHyphen" => Whole(child, look, "\u2011"),

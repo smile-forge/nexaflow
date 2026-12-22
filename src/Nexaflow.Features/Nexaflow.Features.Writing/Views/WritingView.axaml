@@ -271,7 +271,8 @@
                 <Button Grid.Column="3" Classes="tool" Classes.on="{Binding IsEditing}" Margin="0,0,14,0"
                         ToolTip.Tip="{loc:Str Writing.Toolbar.EditTip}"
                         AutomationProperties.AutomationId="Writing_Edit"
-                        Command="{Binding ToggleEditingCommand}">
+                        Command="{Binding ToggleEditingCommand}"
+                        IsVisible="{Binding OffersEditing}">
                     <StackPanel Orientation="Horizontal" Spacing="5">
                         <Path Classes="glyph" Data="M 2.5 11.5 L 3 9 L 9.5 2.5 L 11.5 4.5 L 5 11 Z M 8 4 L 10 6"/>
                         <TextBlock Classes="label" Text="{loc:Str Writing.Toolbar.Edit}" VerticalAlignment="Center"/>

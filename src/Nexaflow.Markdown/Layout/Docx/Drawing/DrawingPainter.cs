@@ -490,9 +490,14 @@ internal static class DrawingPainter
             _ => 0,
         };
 
+        // A box its words do not grow shows those within its insets, and cuts the rest.
+        var cut = free < -0.01 && body.Fit != "shape";
+        if (cut) into.Open(DocxPieceKinds.Drawing, null, default, LayoutStops.None, paints: new LayoutPaint(Clip: canvas.Medium.Rectangle(new LayoutRect(0, 0, width, Math.Max(height - bottom, 0)))));
+
         if (upright)
         {
             into.Mount(new LayoutMount(laid.Tree), new LayoutPoint(left, top + down));
+            if (cut) into.Close();
             return;
         }
 
@@ -502,5 +507,6 @@ internal static class DrawingPainter
         into.Open(DocxPieceKinds.Drawing, null, origin, LayoutStops.None, paints: new LayoutPaint([canvas.Medium.Rotation(turn, default)]));
         into.Mount(new LayoutMount(laid.Tree), default);
         into.Close();
+        if (cut) into.Close();
     }
 }

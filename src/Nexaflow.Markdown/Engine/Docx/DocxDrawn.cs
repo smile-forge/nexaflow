@@ -175,7 +175,7 @@ internal static class DocxDrawn
                     Letters(child, paragraph, run, pieces);
                     break;
 
-                case "tab" when run is not null:
+                case "tab" or "ptab" when run is not null:
                     pieces.Add(new DocxPiece(DocxPieceKind.Mark, child.Start, child.End, child, "\t", run, paragraph));
                     break;
 

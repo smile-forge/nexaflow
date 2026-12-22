@@ -82,7 +82,7 @@ internal static class DocxWords
             switch (piece.Local)
             {
                 case "t": text.Append(piece.Content()); break;
-                case "tab" when holder.Local == "r": text.Append('\t'); break;
+                case "tab" or "ptab" when holder.Local == "r": text.Append('\t'); break;
                 case "br" or "cr": text.Append('\n'); break;
                 case "noBreakHyphen": text.Append('\u2011'); break;
                 case "softHyphen": break;

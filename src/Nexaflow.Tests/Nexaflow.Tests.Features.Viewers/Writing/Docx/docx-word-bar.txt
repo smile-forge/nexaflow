@@ -3,10 +3,10 @@
 #
 # measure <name> <target> <baseline> — the target a release reaches; the baseline no sweep may fall below, raised as the work reaches higher.
 # Pages look alike: the ink two renderers' pages hold in common, 1 where they are the same.
-measure similarity-median   0.95   0.736
-measure similarity-p25      0.90   0.425
+measure similarity-median   0.95   0.897
+measure similarity-p25      0.90   0.518
 # The share of documents whose first page passes the similarity gate below.
-measure alike-share         0.95   0.307
+measure alike-share         0.95   0.495
 # How long the median document takes from its file to its first page painted: read, laid and painted, one at a time on a
 # thread that has laid documents before, as the Writing page does — not how long the corpus takes on however many cores.
 measure render-median-ms    60     62

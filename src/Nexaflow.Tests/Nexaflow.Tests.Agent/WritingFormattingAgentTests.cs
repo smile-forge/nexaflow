@@ -7,6 +7,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 
+using Nexaflow.Features.Writing.Docx;
 using Nexaflow.Features.Writing.ViewModels;
 using Nexaflow.Tests.Runtimes;
 
@@ -60,7 +61,15 @@ public class WritingFormattingAgentTests
         return path;
     }
 
-    private static PageSample Letter() => new("Writing", new Dictionary<string, string> { ["path"] = Docx() });
+    private static PageSample Letter()
+    {
+        // The page as shipped only reads Word documents; this one may be written in.
+        var path = Docx();
+        return new("Writing", new Dictionary<string, string> { ["path"] = path })
+        {
+            OnDoubles = runtime => new WritingViewModel(new DocxWritingFormat { CanBeEdited = true }, path, runtime.ShellServices, VirtualFileSystem.Instance),
+        };
+    }
 
     private static void OnLetter(Func<OpenedPage, Task> body) => AgentTest.OnUi(Letter(), body);
 

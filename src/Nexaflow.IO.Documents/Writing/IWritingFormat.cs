@@ -71,6 +71,12 @@ public interface IWritingFormat
     /// </summary>
     bool WritesAsTyped { get; }
 
+    /// <summary>
+    /// Whether a document of it may be written in on the page. One that may not opens to be read: the page offers no editing of it, and the
+    /// assistant only what reads it. It can still be saved as another file.
+    /// </summary>
+    bool CanBeEdited => true;
+
     /// <summary>How a document of it holds the ends of its lines: as the file writes them, or each as one line feed.</summary>
     WritingLineEnds LineEnds { get; }
 

@@ -267,25 +267,29 @@ internal static class DocxOutlines
 internal interface IDocxLineRoom
 {
     /// <summary>
-    /// The room a line <paramref name="top"/> down the paragraph and <paramref name="height"/> tall has across the paragraph's <paramref name="width"/>,
-    /// onto <paramref name="into"/>, as stretches from the paragraph's left — and where down the paragraph that room next changes, infinity where
-    /// nothing keeps text off it.
+    /// The room a line <paramref name="top"/> down the paragraph's lines and <paramref name="height"/> tall has across the paragraph's <paramref name="width"/>,
+    /// onto <paramref name="into"/>, as stretches from the paragraph's left — and where down its lines that room next changes, infinity where
+    /// nothing keeps text off it. The paragraph's <paramref name="first"/> line has the space before the paragraph with it.
     /// </summary>
-    double Free(double top, double height, double width, List<(double Start, double End)> into);
+    double Free(double top, double height, double width, bool first, List<(double Start, double End)> into);
 }
 
 /// <summary>
 /// The room a page leaves a paragraph put down on it at <paramref name="x"/>, <paramref name="y"/>: round everything floating on the page that keeps
 /// text off (<paramref name="keepOffs"/>).
 /// </summary>
-internal sealed class DocxPageRoom(IReadOnlyList<DocxKeepOff> keepOffs, double x, double y) : IDocxLineRoom
+internal sealed class DocxPageRoom(IReadOnlyList<DocxKeepOff> keepOffs, double x, double y, double before = 0) : IDocxLineRoom
 {
     /// <inheritdoc/>
-    public double Free(double top, double height, double width, List<(double Start, double End)> into)
+    public double Free(double top, double height, double width, bool first, List<(double Start, double End)> into)
     {
-        var below = DocxWrapping.Free(keepOffs, y + top, y + top + height, x, x + width, into);
+        // The first line's room starts above the space before it; the lines after it are counted from below that space.
+        var from = first ? y + top : y + before + top;
+        var to = from + height + (first ? before : 0);
+
+        var below = DocxWrapping.Free(keepOffs, from, to, x, x + width, into);
         for (var at = 0; at < into.Count; at++) into[at] = (into[at].Start - x, into[at].End - x);
-        return below - y;
+        return below - (from - top);
     }
 
     /// <summary>
